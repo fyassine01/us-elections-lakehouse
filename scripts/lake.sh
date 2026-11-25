@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Task runner for the US Elections Lakehouse.
+# Works in Git Bash (Windows), WSL, Linux and macOS - no "make" required.
+#   bash scripts/lake.sh help
+# The Makefile only forwards to this script, so both stay in sync.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Git Bash rewrites arguments that look like Unix paths ("/opt/kafka/bin/...")
+# into Windows paths ("C:/Program Files/Git/opt/..."), which breaks every
+# "docker compose exec <svc> /some/path". Turn that conversion off.
+export MSYS_NO_PATHCONV=1
+
+dc() { docker compose "$@"; }
+
+usage() {
+  cat <<'EOF'
+Usage: bash scripts/lake.sh <command>
+
+  env              create .env with random local secrets (once)
+  config           T01 - validate docker-compose.yml
+  build            build the Spark 3.5.1 + Delta 3.2.0 image
+  up               start PostgreSQL, MinIO, Kafka + bucket/topic bootstrap
+  status           show containers and health
+  smoke            Spark/Delta/MinIO/Kafka/JDBC smoke test
+  unit             pure-Python unit tests (no services needed)
+  check            every chunk-1 acceptance test
+
+  data-medsl       chunk 2 - download MEDSL (pinned Dataverse version, MD5 check)
+  data-census      chunk 2 - Census ACS 5-year 2012/2016/2020 (CENSUS_API_KEY in .env)
+  data-synthetic   chunk 2 - synthetic fallback in data/synthetic/ (never mixed with real)
+  profile          chunk 2 - profiling reports in reports/profiling/
+  data             chunk 2 - data-medsl + data-census + profile
+  check2           every chunk-2 acceptance test
+  psql             open psql on the warehouse
+  logs [service]   follow logs (all services, or one)
+  stop             stop containers, keep data
+  down             remove containers, keep volumes (data)
+  reset-dangerous  DELETE all containers AND volumes (all lake/DB data)
+EOF
+}
+
+cmd="${1:-help}"
+[[ $# -gt 0 ]] && shift
+
+case "$cmd" in
+  env)    bash scripts/generate_env.sh ;;
+  config) dc config --quiet && echo "docker-compose.yml is valid" ;;
+  build)  dc build spark ;;
+  up)
+    dc up -d --wait postgres minio kafka
+    # One-shot bootstrap containers: run in the foreground, fail if they fail.
+    dc up --no-log-prefix --abort-on-container-failure minio-init kafka-init
+    dc ps
+    ;;
+  status) dc ps -a ;;
+  smoke)  dc run --rm spark python jobs/smoke_test.py ;;
+  unit)   dc run --rm --no-deps spark python -m pytest -q tests ;;
+  check)  bash scripts/check_chunk1.sh ;;
+  # Chunk 2: everything runs in the pinned Spark image (Python 3.11 + pandas),
+  # --no-deps: no need to start MinIO, Kafka or PostgreSQL for this.
+  data-medsl)     dc run --rm --no-deps spark python /scripts/download_medsl.py "$@" ;;
+  data-census)    dc run --rm --no-deps spark python /scripts/fetch_census.py "$@" ;;
+  data-synthetic) dc run --rm --no-deps spark python /scripts/generate_synthetic.py "$@" ;;
+  profile)        dc run --rm --no-deps spark python /scripts/profile_sources.py "$@" ;;
+  data)
+    bash "$0" data-medsl
+    bash "$0" data-census
+    bash "$0" profile
+    ;;
+  check2) bash scripts/check_chunk2.sh ;;
+  psql)
+    set -a; source .env; set +a
+    dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;
+  logs)   dc logs -f --tail=100 "$@" ;;
+  stop)   dc stop ;;
+  down)   dc down ;;
+  reset-dangerous)
+    read -r -p "This deletes ALL PostgreSQL, MinIO and Kafka data. Type 'yes': " answer
+    [[ "$answer" == "yes" ]] || { echo "Aborted."; exit 1; }
+    dc --profile '*' down -v
+    ;;
+  help|-h|--help) usage ;;
+  *) echo "Unknown command: $cmd"; echo; usage; exit 1 ;;
+esac

@@ -1,0 +1,12 @@
+# Thin wrapper: every target forwards to scripts/lake.sh, which also works
+# without make (Windows Git Bash: bash scripts/lake.sh <target>).
+LAKE := bash scripts/lake.sh
+TARGETS := help env config build up status smoke unit check psql stop down reset-dangerous \
+           data-medsl data-census data-synthetic profile data check2
+
+.PHONY: $(TARGETS) logs
+$(TARGETS):
+	@$(LAKE) $@
+
+logs:  ## make logs s=kafka
+	@$(LAKE) logs $(s)

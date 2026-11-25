@@ -1,0 +1,33 @@
+# Secrets
+.env
+*.pem
+*.key
+
+# Data (never version raw/processed data, only the download scripts)
+data/raw/*
+data/processed/*
+data/export/*
+data/synthetic/*
+!data/**/.gitkeep
+# provenance of every raw file is versioned (it holds no secret)
+!data/raw/_manifest.json
+*.part
+reports/*
+!reports/.gitkeep
+
+# Spark / Python
+.sparkStaging/
+spark-warehouse/
+metastore_db/
+derby.log
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,170 @@
+# =====================================================================
+#  US Elections Lakehouse - Docker Compose
+#  Chunk 1: core infrastructure (PostgreSQL, MinIO, Kafka) + Spark/Delta image.
+#  Later chunks ADD services to this file; nothing here gets removed.
+#
+#  Security:
+#   - every port is bound to 127.0.0.1 (unreachable from your network)
+#   - secrets live in .env only; Compose reads .env to fill ${...} below
+#   - each container gets ONLY the variables it needs (no "env_file: .env"),
+#     so e.g. Spark never sees the MinIO root password (test T04g)
+#   - ${VAR:?...} makes Compose refuse to start when .env is missing
+# =====================================================================
+name: us-elections-lakehouse
+
+x-spark-common: &spark-common
+  build:
+    context: ./spark
+  image: elections-spark:3.5.1-delta3.2.0
+  init: true          # tiny init process: reaps the JVM and forwards Ctrl+C / stop signals
+  environment:
+    S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run scripts/generate_env.sh first}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?run scripts/generate_env.sh first}
+    KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+    KAFKA_TOPIC: ${KAFKA_TOPIC:-election_results}
+    KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-election_results_dlq}
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${POSTGRES_DB:-elections_dw}
+    POSTGRES_USER: ${POSTGRES_USER:?run scripts/generate_env.sh first}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/generate_env.sh first}
+    SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
+    SPARK_SHUFFLE_PARTITIONS: ${SPARK_SHUFFLE_PARTITIONS:-4}
+    MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+    CENSUS_API_KEY: ${CENSUS_API_KEY:-}      # chunk 2: required by the Census API
+  volumes:
+    - ./spark:/app
+    - ./data:/data
+    - ./reports:/reports
+    - ./scripts:/scripts:ro                  # chunk 2: acquisition + profiling scripts
+  depends_on:
+    minio-init:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    kafka-init:
+      condition: service_completed_successfully
+
+services:
+  # ------------------------------------------------------------ PostgreSQL
+  postgres:
+    image: postgres:15.20-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run scripts/generate_env.sh first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/generate_env.sh first}
+      POSTGRES_DB: ${POSTGRES_DB:-elections_dw}
+      DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard_ro}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?run scripts/generate_env.sh first}
+      TZ: UTC
+    ports:
+      # Host side defaults to 15432 so it never clashes with a PostgreSQL
+      # installed directly on Windows/macOS (which owns 5432). Containers
+      # always use postgres:5432.
+      - "127.0.0.1:${PG_HOST_PORT:-15432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # ----------------------------------------------------------------- MinIO
+  minio:
+    image: ${MINIO_IMAGE:-pgsty/minio:RELEASE.2026-08-04T00-00-00Z}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?run scripts/generate_env.sh first}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?run scripts/generate_env.sh first}
+      MINIO_PROMETHEUS_AUTH_TYPE: public   # /minio/v2/metrics/* for chunk 11
+    ports:
+      - "127.0.0.1:9000:9000"   # S3 API
+      - "127.0.0.1:9001:9001"   # web console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  minio-init:
+    image: ${MC_IMAGE:-pgsty/mc:RELEASE.2026-08-04T00-00-00Z}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    entrypoint: ["/bin/sh", "/init.sh"]
+    volumes:
+      - ./minio/init.sh:/init.sh:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+
+  # ----------------------------------------------------------------- Kafka
+  # Single-node KRaft broker (no ZooKeeper).
+  #   from containers : kafka:9092
+  #   from your host  : localhost:29092
+  kafka:
+    image: apache/kafka:3.7.0
+    hostname: kafka
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:3.7.0
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      KAFKA_TOPIC: ${KAFKA_TOPIC:-election_results}
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-election_results_dlq}
+    entrypoint: ["/bin/sh", "/init-topics.sh"]
+    volumes:
+      - ./kafka/init-topics.sh:/init-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  # ----------------------------------------------------------------- Spark
+  # Tool container: not started by "up", used with "docker compose run".
+  #   docker compose run --rm spark python jobs/smoke_test.py
+  spark:
+    <<: *spark-common
+    profiles: ["tools"]
+    command: ["python", "jobs/smoke_test.py"]
+
+volumes:
+  pg_data:
+  minio_data:
+  kafka_data:

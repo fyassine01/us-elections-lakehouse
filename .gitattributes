@@ -1,0 +1,22 @@
+# Files that run INSIDE Linux containers must keep LF line endings, even when
+# the repository is checked out on Windows. A CRLF in a mounted .sh file gives
+# "bad interpreter: /bin/sh^M" or "set: pipefail\r: invalid option".
+* text=auto eol=lf
+
+*.sh        text eol=lf
+*.sql       text eol=lf
+*.py        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.json      text eol=lf
+*.txt       text eol=lf
+*.md        text eol=lf
+Makefile    text eol=lf
+Dockerfile  text eol=lf
+.env*       text eol=lf
+
+*.ps1       text eol=crlf
+
+*.jar       binary
+*.png       binary
+*.parquet   binary

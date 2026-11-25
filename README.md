@@ -1,0 +1,43 @@
+# US Elections Lakehouse
+
+**Author:** Yassine FARAH
+
+Big Data decision platform for US presidential results (county and state level):
+**Lambda architecture + Medallion lakehouse (Bronze / Silver / Gold)** on Docker Compose.
+
+- **Batch path:** MEDSL county results CSV (2000-2020) + US Census ACS API → NiFi → Spark batch → Delta Lake
+- **Speed path:** Python simulator → HTTP → NiFi → Kafka → Spark Structured Streaming → Delta Lake
+- **Serving:** Spark SQL Gold tables → PostgreSQL warehouse → Streamlit; Spark MLlib + MLflow; Airflow orchestration; Prometheus + Grafana
+
+> The live stream is a **reproducible simulation**, not an official live results feed.
+> Only public, aggregated (county/state) data is processed: no personal data.
+
+## Quick start (chunk 1: foundation)
+
+Run these in **Git Bash** (Windows), WSL, Linux or macOS. `make <target>` works too where `make` is installed.
+
+```bash
+bash scripts/lake.sh env      # create .env with random local secrets (never commit it)
+bash scripts/lake.sh config   # T01 validate docker-compose.yml
+bash scripts/lake.sh build    # build the Spark 3.5.1 + Delta 3.2.0 image (~10 min the first time)
+bash scripts/lake.sh up       # PostgreSQL + MinIO + Kafka, buckets and topics
+bash scripts/lake.sh check    # all chunk-1 acceptance tests
+```
+
+| Service | URL (localhost only) |
+|---|---|
+| MinIO console | http://localhost:9001 (root user from `.env`) |
+| MinIO S3 API | http://localhost:9000 |
+| PostgreSQL | localhost:15432, db `elections_dw` (containers: `postgres:5432`) |
+| Kafka (from host) | localhost:29092 (containers: `kafka:9092`) |
+
+Step-by-step guides: [docs/chunks/](docs/chunks/) · source data dictionary: [docs/data_dictionary.md](docs/data_dictionary.md)
+
+## Data (chunk 2)
+
+```bash
+bash scripts/lake.sh data-medsl      # verifies + registers the MEDSL CSV (guestbook: download it once by hand)
+bash scripts/lake.sh data-census     # needs CENSUS_API_KEY in .env (free key)
+bash scripts/lake.sh profile         # reports/profiling/
+bash scripts/lake.sh check2          # chunk-2 acceptance tests
+```

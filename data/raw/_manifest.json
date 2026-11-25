@@ -1,0 +1,91 @@
+{
+  "data/raw/census/acs5_2012_county.json": {
+    "downloaded_at_utc": "2026-11-25T12:47:16+00:00",
+    "license": "Public domain (US federal government work)",
+    "rows": 3221,
+    "sha256": "209efd00b5d8732e11d28704d0a7bc6c5f000e57062f622c40b43c9a9e7ad808",
+    "size_bytes": 317430,
+    "source": "US Census Bureau ACS 5-year",
+    "url": "https://api.census.gov/data/2012/acs/acs5?get=NAME,B01003_001E,B19013_001E,B15003_001E,B15003_022E,B15003_023E,B15003_024E,B15003_025E&for=county:*&in=state:*",
+    "variables": {
+      "B01003_001E": "total population",
+      "B15003_001E": "population 25 years and over (education universe)",
+      "B15003_022E": "bachelor's degree",
+      "B15003_023E": "master's degree",
+      "B15003_024E": "professional school degree",
+      "B15003_025E": "doctorate degree",
+      "B19013_001E": "median household income (inflation-adjusted dollars of the vintage)"
+    },
+    "vintage": 2012
+  },
+  "data/raw/census/acs5_2016_county.json": {
+    "downloaded_at_utc": "2026-11-25T12:47:18+00:00",
+    "license": "Public domain (US federal government work)",
+    "rows": 3220,
+    "sha256": "b17b48a6e61fba0dc128d6ca4533a596d5d4dc7a1ff2803997c4316330cfadb6",
+    "size_bytes": 318024,
+    "source": "US Census Bureau ACS 5-year",
+    "url": "https://api.census.gov/data/2016/acs/acs5?get=NAME,B01003_001E,B19013_001E,B15003_001E,B15003_022E,B15003_023E,B15003_024E,B15003_025E&for=county:*&in=state:*",
+    "variables": {
+      "B01003_001E": "total population",
+      "B15003_001E": "population 25 years and over (education universe)",
+      "B15003_022E": "bachelor's degree",
+      "B15003_023E": "master's degree",
+      "B15003_024E": "professional school degree",
+      "B15003_025E": "doctorate degree",
+      "B19013_001E": "median household income (inflation-adjusted dollars of the vintage)"
+    },
+    "vintage": 2016
+  },
+  "data/raw/census/acs5_2020_county.json": {
+    "downloaded_at_utc": "2026-11-25T12:47:19+00:00",
+    "license": "Public domain (US federal government work)",
+    "rows": 3221,
+    "sha256": "2b0b0ecffd2610795ae748fa6b2b1276ac6770b70ed97bcacbbc90edbac877b4",
+    "size_bytes": 318668,
+    "source": "US Census Bureau ACS 5-year",
+    "url": "https://api.census.gov/data/2020/acs/acs5?get=NAME,B01003_001E,B19013_001E,B15003_001E,B15003_022E,B15003_023E,B15003_024E,B15003_025E&for=county:*&in=state:*",
+    "variables": {
+      "B01003_001E": "total population",
+      "B15003_001E": "population 25 years and over (education universe)",
+      "B15003_022E": "bachelor's degree",
+      "B15003_023E": "master's degree",
+      "B15003_024E": "professional school degree",
+      "B15003_025E": "doctorate degree",
+      "B19013_001E": "median household income (inflation-adjusted dollars of the vintage)"
+    },
+    "vintage": 2020
+  },
+  "data/raw/medsl/countypres_2000-2024.csv": {
+    "acquisition": "manual browser download (Dataverse guestbook)",
+    "dataset_version": "20.0",
+    "dataverse_file_id": 13573089,
+    "doi": "doi:10.7910/DVN/VOQCHQ",
+    "downloaded_at_utc": "2026-11-25T12:40:22+00:00",
+    "license": "CC0 1.0",
+    "md5": "bd6661282936006b4ef4f5ee71418f3e",
+    "md5_verified": true,
+    "sha256": "9299583148f5f8264baf50b5d929c260699c46d915909b13ea3c3850918946f8",
+    "size_bytes": 10222208,
+    "source": "MEDSL county presidential returns",
+    "url": "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/VOQCHQ&version=20.0"
+  },
+  "data/synthetic/census/acs5_2020_county_synthetic.json": {
+    "downloaded_at_utc": "2026-11-25T12:19:57+00:00",
+    "seed": 42,
+    "sha256": "a26d1512d4d0c5ce247b103d9c860fd18983aa1dab9efde17b9047d362898bd5",
+    "size_bytes": 70889,
+    "source": "SYNTHETIC ACS-like indicators",
+    "synthetic": true,
+    "url": "generated locally"
+  },
+  "data/synthetic/medsl/countypres_synthetic.csv": {
+    "downloaded_at_utc": "2026-11-25T12:19:57+00:00",
+    "seed": 42,
+    "sha256": "ec3a3a4170f8db6b74e8bb71efa003597a114ebc5e07e42c2d3f7c113c0cef01",
+    "size_bytes": 1248799,
+    "source": "SYNTHETIC MEDSL-like results",
+    "synthetic": true,
+    "url": "generated locally"
+  }
+}

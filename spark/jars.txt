@@ -1,0 +1,19 @@
+# Maven artifacts baked into the image (group:artifact:version).
+# They are downloaded ONCE at build time and checksum-verified, so Spark
+# never needs Maven Central at runtime (no spark.jars.packages, no ivy).
+#
+# Delta Lake 3.2.0 for Spark 3.5 / Scala 2.12
+io.delta:delta-spark_2.12:3.2.0
+io.delta:delta-storage:3.2.0
+# S3A filesystem: must match the Hadoop 3.3.4 client bundled in pyspark 3.5.1
+org.apache.hadoop:hadoop-aws:3.3.4
+com.amazonaws:aws-java-sdk-bundle:1.12.262
+# Kafka source/sink for Structured Streaming (same version as Spark).
+# kafka-clients 3.4.1 and commons-pool2 2.11.1 are the exact versions declared
+# in spark-sql-kafka-0-10_2.12-3.5.1.pom.
+org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1
+org.apache.spark:spark-token-provider-kafka-0-10_2.12:3.5.1
+org.apache.kafka:kafka-clients:3.4.1
+org.apache.commons:commons-pool2:2.11.1
+# JDBC driver used to publish Gold tables to PostgreSQL
+org.postgresql:postgresql:42.7.3
