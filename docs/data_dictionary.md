@@ -106,9 +106,51 @@ Derived in Silver: `bachelor_rate = (022E + 023E + 024E + 025E) / 001E`. It's NU
 
 ---
 
-## S3. Simulated live results (described in chunk 4)
+## S3. Simulated live results (chunk 4)
 
-One JSON event per county update, produced by `producer/simulator.py`. It's a **simulation**, not an official live feed. The full schema is documented with the simulator.
+One JSON event per cumulative county update, produced by `producer/simulator.py` by replaying the official 2020 MEDSL county results. **This is a reproducible simulation, not an official live feed.** Every event carries `source = "simulator"` and `is_simulated = true`.
+
+| Field | Type | Meaning | Silver rule (chunk 5) |
+|---|---|---|---|
+| `run_id` | string | Replay identifier (first key so it survives malformed truncation) | Lineage |
+| `event_id` | string | Unique event ID (`<run_id>-<year>-<fips>-<seq>`) | Non-null; dedup key in Silver |
+| `event_ts` | string | ISO-8601 UTC timestamp of the simulated update | Cast to timestamp |
+| `election_year` | integer | Election year (`2020`) | Must be in `ELECTION_YEARS` |
+| `update_seq` | integer | Monotonic snapshot sequence `1..N` per county | Ordering key for latest snapshot (never sum snapshots) |
+| `state_po` | string | 2-letter USPS state code | Checked against 50 states + DC |
+| `county_fips` | string | 5-digit county FIPS (also Kafka partition key) | Must match `^\d{5}$` and state prefix |
+| `county_name` | string | County label | Display only |
+| `votes_dem`, `votes_rep`, `votes_other` | long | Cumulative votes so far for each group | Must be `>= 0` |
+| `total_votes_counted` | long | Cumulative total counted so far | Must equal `votes_dem + votes_rep + votes_other` |
+| `expected_total_votes` | long / null | Turnout estimate (present for ~70% of counties) | Must be `>= total_votes_counted` when `expected_reliable = true` |
+| `expected_reliable` | boolean | Whether `expected_total_votes` is reliable | Drives `pct_reporting` availability |
+| `pct_reporting` | double / null | `round(100 * total / expected, 1)` when reliable, else `null` | Must be in `[0, 100]` when non-null |
+| `source` | string | Producer identifier (`simulator`, `curl-test`, …) | Lineage |
+| `is_simulated` | boolean | Always `true` for simulated stream | Surfaced in dashboard banner |
+| `injected_fault` | string / null | Fault label on intentionally corrupted events | Audit/demo only |
+
+---
+
+## B1. Bronze live Delta tables (chunk 4)
+
+Append-only (`delta.appendOnly = true`), partitioned by `ingest_date`, fed continuously by `spark/jobs/stream_bronze.py` (service `stream-bronze`):
+
+- `s3a://bronze/election_live` ← Kafka topic `election_results` (checkpoint `s3a://bronze/_checkpoints/election_live`)
+- `s3a://bronze/election_live_dlq` ← Kafka topic `election_results_dlq` (checkpoint `s3a://bronze/_checkpoints/election_live_dlq`)
+
+| Column | Type | Meaning |
+|---|---|---|
+| `kafka_key` | string | Kafka message key (`county_fips`, or empty on DLQ) |
+| `raw_json` | string | Untouched message payload as received |
+| `kafka_topic` | string | Source Kafka topic |
+| `kafka_partition` | integer | Kafka partition |
+| `kafka_offset` | long | Kafka offset |
+| `kafka_ts` | timestamp | Broker timestamp |
+| `nifi_received_ts` | string | `nifi.received_ts` Kafka header stamped by NiFi |
+| `dlq_reason` | string | `dlq.reason` Kafka header (populated on DLQ rows) |
+| `ingestion_ts` | timestamp | Spark Bronze write timestamp (UTC) |
+| `ingest_date` | date | Partition column (UTC date) |
+| `source` | string | `kafka:<topic>` |
 
 ---
 

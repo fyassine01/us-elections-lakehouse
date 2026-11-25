@@ -36,6 +36,11 @@ Usage: bash scripts/lake.sh <command>
   nifi-setup       chunk 3 - provision & export the 3 NiFi flows via REST API
   nifi-test        chunk 3 - send test events through NiFi and read them from Kafka
   check3           every chunk-3 acceptance test (T03n + T05 + T07)
+  up-stream        chunk 4 - start the Kafka -> Bronze streaming job (Spark UI :4040)
+  simulate         chunk 4 - full 2020 replay, all counties, 15 minutes
+  simulate-swing   chunk 4 - 7 swing states, 5 minutes (demo size)
+  inspect-live     chunk 4 - counts and samples of the live Bronze tables
+  check4           every chunk-4 acceptance test (T06 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -87,6 +92,12 @@ case "$cmd" in
     ;;
   nifi-test) bash scripts/send_test_events.sh ;;
   check3)    bash scripts/check_chunk3.sh ;;
+  # Chunk 4: election-night simulator & Kafka -> Bronze Structured Streaming
+  up-stream)      dc up -d stream-bronze ;;
+  simulate)       dc run --rm producer --duration-minutes 15 "$@" ;;
+  simulate-swing) dc run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5 --run-id swing2020 "$@" ;;
+  inspect-live)   dc run --rm spark python jobs/inspect_bronze_live.py "$@" ;;
+  check4)         bash scripts/check_chunk4.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

@@ -3,7 +3,8 @@
 LAKE := bash scripts/lake.sh
 TARGETS := help env config build up status smoke unit check psql stop down reset-dangerous \
            data-medsl data-census data-synthetic profile data check2 \
-           up-nifi nifi-setup nifi-test check3
+           up-nifi nifi-setup nifi-test check3 \
+           up-stream simulate simulate-swing inspect-live check4
 
 .PHONY: $(TARGETS) logs
 $(TARGETS):

@@ -50,3 +50,13 @@ bash scripts/lake.sh nifi-setup      # provision BATCH_FILES, CENSUS_API, LIVE_T
 bash scripts/lake.sh nifi-test       # T05: send test events -> Kafka + DLQ
 bash scripts/lake.sh check3          # all chunk-3 acceptance tests (T03n, T05, T07)
 ```
+
+## Streaming & Simulator (chunk 4)
+
+```bash
+docker compose build producer        # build stdlib-only simulator image
+bash scripts/lake.sh up-stream       # start Kafka -> Bronze Delta streaming (Spark UI :4040)
+bash scripts/lake.sh simulate-swing  # 7 swing states, 5 min replay
+bash scripts/lake.sh inspect-live    # inspect bronze/election_live and DLQ
+bash scripts/lake.sh check4          # chunk-4 acceptance test T06
+```

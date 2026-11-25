@@ -7,6 +7,7 @@
   "minProperties": 1,
   "additionalProperties": true,
   "properties": {
+    "run_id":              { "type": ["string", "null"] },
     "event_id":            { "type": ["string", "null"] },
     "event_ts":            { "type": ["string", "null"] },
     "election_year":       { "type": ["integer", "null"] },
@@ -22,6 +23,7 @@
     "expected_reliable":   { "type": ["boolean", "null"] },
     "pct_reporting":       { "type": ["number", "null"] },
     "source":              { "type": ["string", "null"] },
-    "is_simulated":        { "type": ["boolean", "null"] }
+    "is_simulated":        { "type": ["boolean", "null"] },
+    "injected_fault":      { "type": ["string", "null"] }
   }
 }

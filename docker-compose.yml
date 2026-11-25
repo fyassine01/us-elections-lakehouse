@@ -17,7 +17,7 @@ x-spark-common: &spark-common
     context: ./spark
   image: elections-spark:3.5.1-delta3.2.0
   init: true          # tiny init process: reaps the JVM and forwards Ctrl+C / stop signals
-  environment:
+  environment: &spark-env
     S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
     S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run scripts/generate_env.sh first}
     S3_SECRET_KEY: ${S3_SECRET_KEY:?run scripts/generate_env.sh first}
@@ -212,6 +212,35 @@ services:
     <<: *spark-common
     profiles: ["tools"]
     command: ["python", "jobs/smoke_test.py"]
+
+  # Speed layer: Kafka -> Bronze Delta, always on, independent of Airflow.
+  #   docker compose up -d stream-bronze     |  docker compose logs -f stream-bronze
+  stream-bronze:
+    <<: *spark-common
+    command: ["python", "jobs/stream_bronze.py"]
+    restart: unless-stopped
+    stop_grace_period: 60s      # lets the current micro-batch commit before stopping
+    environment:
+      <<: *spark-env
+      SPARK_DRIVER_MEMORY: 1g
+      STREAM_TRIGGER: ${STREAM_TRIGGER:-10 seconds}
+      STREAM_MAX_OFFSETS_PER_TRIGGER: ${STREAM_MAX_OFFSETS_PER_TRIGGER:-5000}
+    ports:
+      - "127.0.0.1:4040:4040"   # Spark UI (Structured Streaming tab) for the demo
+
+  # ------------------------------------------------------------- simulator
+  # Election-night replay of 2020. Not started by "up"; run it explicitly:
+  #   docker compose run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5
+  producer:
+    build: ./producer
+    image: elections-producer:1.0
+    profiles: ["simulator"]
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      NIFI_INGEST_URL: http://nifi:8088/ingest
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
 
 volumes:
   pg_data:
