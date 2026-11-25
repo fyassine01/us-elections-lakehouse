@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://us-elections-lakehouse.local/schemas/election_event.schema.json",
+  "title": "Simulated county result update (structural contract only)",
+  "description": "Tier 1 of data quality, checked by NiFi ValidateJson: the message is a JSON object and every known field has the right TYPE. Business rules (FIPS format, vote sums, pct range, duplicates) are tier 2, checked by Spark in Silver, so that bad-but-well-formed events reach the quarantine and can be shown. A message failing this schema goes to the dead-letter topic, never dropped.",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": true,
+  "properties": {
+    "event_id":            { "type": ["string", "null"] },
+    "event_ts":            { "type": ["string", "null"] },
+    "election_year":       { "type": ["integer", "null"] },
+    "update_seq":          { "type": ["integer", "null"] },
+    "state_po":            { "type": ["string", "null"] },
+    "county_fips":         { "type": ["string", "null"] },
+    "county_name":         { "type": ["string", "null"] },
+    "votes_dem":           { "type": ["integer", "null"] },
+    "votes_rep":           { "type": ["integer", "null"] },
+    "votes_other":         { "type": ["integer", "null"] },
+    "total_votes_counted": { "type": ["integer", "null"] },
+    "expected_total_votes":{ "type": ["integer", "null"] },
+    "expected_reliable":   { "type": ["boolean", "null"] },
+    "pct_reporting":       { "type": ["number", "null"] },
+    "source":              { "type": ["string", "null"] },
+    "is_simulated":        { "type": ["boolean", "null"] }
+  }
+}

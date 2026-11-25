@@ -7,6 +7,7 @@
 data/raw/*
 data/processed/*
 data/export/*
+data/nifi_failed/*
 data/synthetic/*
 !data/**/.gitkeep
 # provenance of every raw file is versioned (it holds no secret)

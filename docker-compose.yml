@@ -156,6 +156,55 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # ------------------------------------------------------------------ NiFi
+  # Started on demand:  docker compose --profile ingestion up -d nifi
+  # UI: https://localhost:8443/nifi  (self-signed certificate, expected locally)
+  nifi:
+    image: apache/nifi:1.27.0
+    profiles: ["ingestion"]
+    restart: unless-stopped
+    hostname: nifi
+    ports:
+      - "127.0.0.1:8443:8443"                         # web UI (HTTPS)
+      - "127.0.0.1:${NIFI_LISTEN_PORT:-8088}:8088"    # ListenHTTP (live events)
+    environment:
+      NIFI_WEB_HTTPS_HOST: 0.0.0.0
+      NIFI_WEB_HTTPS_PORT: 8443
+      NIFI_WEB_PROXY_HOST: "localhost:8443,127.0.0.1:8443,nifi:8443"
+      SINGLE_USER_CREDENTIALS_USERNAME: ${NIFI_USERNAME:?add NIFI_USERNAME to .env}
+      SINGLE_USER_CREDENTIALS_PASSWORD: ${NIFI_PASSWORD:?add NIFI_PASSWORD to .env}      # 12+ characters
+      NIFI_SENSITIVE_PROPS_KEY: ${NIFI_SENSITIVE_PROPS_KEY:?add NIFI_SENSITIVE_PROPS_KEY to .env}
+      CENSUS_API_KEY: ${CENSUS_API_KEY:-}
+      NIFI_JVM_HEAP_INIT: 512m
+      NIFI_JVM_HEAP_MAX: 1g
+      TZ: UTC
+    volumes:
+      # Everything NiFi must keep across restarts: config + flow, state of
+      # ListFile, and the repositories holding queued data and provenance.
+      - nifi_conf:/opt/nifi/nifi-current/conf
+      - nifi_state:/opt/nifi/nifi-current/state
+      - nifi_database:/opt/nifi/nifi-current/database_repository
+      - nifi_flowfile:/opt/nifi/nifi-current/flowfile_repository
+      - nifi_content:/opt/nifi/nifi-current/content_repository
+      - nifi_provenance:/opt/nifi/nifi-current/provenance_repository
+      - nifi_logs:/opt/nifi/nifi-current/logs
+      # Inputs read-only: NiFi copies raw files, it never alters or deletes them.
+      - ./data/raw:/data/raw:ro
+      - ./nifi/schemas:/opt/nifi/schemas:ro
+      # Files that could not be delivered to MinIO after retries.
+      - ./data/nifi_failed:/data/failed
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/nifi/8443' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+
   # ----------------------------------------------------------------- Spark
   # Tool container: not started by "up", used with "docker compose run".
   #   docker compose run --rm spark python jobs/smoke_test.py
@@ -168,3 +217,10 @@ volumes:
   pg_data:
   minio_data:
   kafka_data:
+  nifi_conf:
+  nifi_state:
+  nifi_database:
+  nifi_flowfile:
+  nifi_content:
+  nifi_provenance:
+  nifi_logs:

@@ -32,6 +32,10 @@ Usage: bash scripts/lake.sh <command>
   profile          chunk 2 - profiling reports in reports/profiling/
   data             chunk 2 - data-medsl + data-census + profile
   check2           every chunk-2 acceptance test
+  up-nifi          chunk 3 - start NiFi 1.27.0 (first start takes 1-3 minutes)
+  nifi-setup       chunk 3 - provision & export the 3 NiFi flows via REST API
+  nifi-test        chunk 3 - send test events through NiFi and read them from Kafka
+  check3           every chunk-3 acceptance test (T03n + T05 + T07)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -69,6 +73,20 @@ case "$cmd" in
     bash "$0" profile
     ;;
   check2) bash scripts/check_chunk2.sh ;;
+  # Chunk 3: Apache NiFi 1.27.0 ingestion
+  up-nifi)
+    dc --profile ingestion up -d nifi
+    echo "UI: https://localhost:8443/nifi  (user/password: NIFI_USERNAME / NIFI_PASSWORD in .env)"
+    ;;
+  nifi-setup)
+    if python3 -c "import sys" >/dev/null 2>&1; then
+      python3 scripts/setup_nifi_flows.py "$@"
+    else
+      python scripts/setup_nifi_flows.py "$@"
+    fi
+    ;;
+  nifi-test) bash scripts/send_test_events.sh ;;
+  check3)    bash scripts/check_chunk3.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

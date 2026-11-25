@@ -41,3 +41,12 @@ bash scripts/lake.sh data-census     # needs CENSUS_API_KEY in .env (free key)
 bash scripts/lake.sh profile         # reports/profiling/
 bash scripts/lake.sh check2          # chunk-2 acceptance tests
 ```
+
+## Ingestion (chunk 3: Apache NiFi 1.27.0)
+
+```bash
+bash scripts/lake.sh up-nifi         # start NiFi (https://localhost:8443/nifi)
+bash scripts/lake.sh nifi-setup      # provision BATCH_FILES, CENSUS_API, LIVE_TO_KAFKA & export flows
+bash scripts/lake.sh nifi-test       # T05: send test events -> Kafka + DLQ
+bash scripts/lake.sh check3          # all chunk-3 acceptance tests (T03n, T05, T07)
+```
