@@ -137,8 +137,12 @@ def main() -> int:
     signal.signal(signal.SIGINT, request_stop)
 
     while not stop["requested"]:
-        if spark.streams.awaitAnyTermination(timeout=5):
-            break  # a query died: exit, Docker restarts us, checkpoints resume
+        try:
+            if spark.streams.awaitAnyTermination(timeout=5):
+                break  # a query ended: exit, Docker restarts us, checkpoints resume
+        except Exception as exc:  # noqa: BLE001 - raised when a query failed
+            print(f"[stream] query failed: {exc}", flush=True)
+            break
 
     failed = [q.name for q in queries if not q.isActive and q.exception() is not None]
     for query in queries:

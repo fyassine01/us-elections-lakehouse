@@ -228,6 +228,19 @@ services:
     ports:
       - "127.0.0.1:4040:4040"   # Spark UI (Structured Streaming tab) for the demo
 
+  # Speed layer step 2: Bronze -> Silver (validate, dedup, latest snapshot), always on.
+  silver-live:
+    <<: *spark-common
+    command: ["python", "jobs/silver_live.py"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      <<: *spark-env
+      SPARK_DRIVER_MEMORY: 1g
+      SILVER_LIVE_TRIGGER: ${SILVER_LIVE_TRIGGER:-15 seconds}
+    ports:
+      - "127.0.0.1:4041:4040"   # Spark UI of this job
+
   # ------------------------------------------------------------- simulator
   # Election-night replay of 2020. Not started by "up"; run it explicitly:
   #   docker compose run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5

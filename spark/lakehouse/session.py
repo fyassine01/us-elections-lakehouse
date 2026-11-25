@@ -37,6 +37,9 @@ def create_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
         .config("spark.sql.shuffle.partitions", s.shuffle_partitions)
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.adaptive.enabled", "true")
+        # Wide DQ rule arrays + stacked Window filters trigger exponential
+        # Catalyst constraint propagation in Spark 3.5 (SPARK-37099).
+        .config("spark.sql.constraintPropagation.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
         # Delta: refuse VACUUM with a retention shorter than 7 days (default,
         # stated explicitly so time travel used for audit can't be destroyed).
@@ -47,4 +50,22 @@ def create_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
 
     spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
+    return spark
+
+
+def create_local_spark(app_name: str = "unit-tests") -> SparkSession:
+    """Delta-enabled local session with NO MinIO/Kafka, for unit tests only."""
+    spark = (
+        SparkSession.builder.appName(app_name)
+        .master("local[2]")
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+        .config("spark.sql.catalog.spark_catalog",
+                "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+        .config("spark.sql.shuffle.partitions", "2")
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.constraintPropagation.enabled", "false")
+        .config("spark.ui.enabled", "false")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
     return spark

@@ -154,6 +154,44 @@ Append-only (`delta.appendOnly = true`), partitioned by `ingest_date`, fed conti
 
 ---
 
+## B2. Bronze batch Delta tables (chunk 5)
+
+Append-only (`delta.appendOnly = true`), partitioned by `_ingest_date`, every raw column kept as **text** (`inferSchema` disabled) plus lineage columns (`_source`, `_source_file`, `_ingest_date`, `_ingestion_ts`):
+
+- `s3a://bronze/medsl_history` ← `s3a://bronze/landing/medsl/ingest_date=<latest>/countypres_*.csv` (`jobs/bronze_history.py`)
+- `s3a://bronze/census_acs` ← `s3a://bronze/landing/census/ingest_date=<latest>/acs5_<vintage>_county.json` (`jobs/bronze_census.py`)
+
+---
+
+## Silver tables & quality quarantine (chunk 5)
+
+| Table | Path | Grain / Key | Mode | Producer |
+|---|---|---|---|---|
+| `silver.history_county` | `s3a://silver/history_county` | `(election_year, state_po, county_fips)` | Batch overwrite (partitioned by `election_year`) | `jobs/silver_history.py` |
+| `silver.history_noncounty` | `s3a://silver/history_noncounty` | `(election_year, state_po, unit_name, raw_fips)` | Batch overwrite | `jobs/silver_history.py` |
+| `silver.census_county` | `s3a://silver/census_county` | `(vintage, county_fips)` | Batch overwrite (partitioned by `vintage`) | `jobs/silver_census.py` |
+| `silver.live_county_events` | `s3a://silver/live_county_events` | `event_id` | Streaming insert-only `MERGE` | `jobs/silver_live.py` |
+| `silver.live_county_current` | `s3a://silver/live_county_current` | `(run_id, election_year, county_fips)` | Streaming `MERGE` (`s.update_seq > t.update_seq`) | `jobs/silver_live.py` |
+| `silver._quarantine/<dataset>` | `s3a://silver/_quarantine/{medsl_history,census_acs,live_events}` | Rejected row + `dq_failed_rules` | Append | All Silver jobs |
+| `silver._dq_metrics` | `s3a://silver/_dq_metrics` | `(run_id, dataset)` | Append (mirrored to `dw.dq_metrics` + `/reports/dq/`) | `lakehouse/dq.py` |
+
+### Key Silver rules enforced
+
+1. **MEDSL (`medsl_rules` + `apply_mode_rule` + `remap_fips`)**:
+   - Zero-pad 1–5 digit FIPS; harmonize `46113 → 46102` (Oglala Lakota, SD) and `51515 → 51019` (Bedford, VA).
+   - Non-county units (missing FIPS, 7-digit city codes like Kansas City `2938000`) routed to `history_noncounty` so state totals match official totals without polluting county joins; Alaska (`AK`) flagged `unit_type = 'district'`.
+   - Mode rule: keep `TOTAL` if present for the unit-year, otherwise sum breakdown modes (`mode_used = 'SUM_OF_MODES'`).
+   - Hard errors (`year_valid`, `office_president`, `state_valid`, `votes_numeric`, `votes_non_negative`, `fips_matches_state`) quarantined with `dq_failed_rules`.
+2. **Census ACS (`census_rules` + `census_typed` + `census_dedup_after_remap`)**:
+   - Negative sentinel codes (`-666666666`, `-999999999`, …) converted to `NULL` before computing `bachelor_rate`.
+   - Out-of-scope territories (`72` = Puerto Rico) excluded before validation; remapped collisions (Bedford city → Bedford County) deduplicated keeping the target county's original row.
+3. **Live stream (`live_rules` + `dedup_events` + `latest_per_county`)**:
+   - 13 distributed rules (`json_object`, `event_id_present`, `event_ts_valid`, `election_year_valid`, `update_seq_positive`, `state_valid`, `fips_format`, `fips_matches_state`, `votes_non_negative`, `sum_consistent`, `pct_range`, `pct_requires_reliable_expected`, `within_expected`) evaluated **before** deduplication and snapshot selection.
+   - Two-level deduplication by `event_id` (within micro-batch + anti-join/insert-only `MERGE`).
+   - Latest cumulative snapshot per `(run_id, election_year, county_fips)` via `MERGE WHEN MATCHED AND s.update_seq > t.update_seq` — snapshots replace, never sum, and late out-of-order events are ignored and counted.
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.

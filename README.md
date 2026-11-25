@@ -60,3 +60,13 @@ bash scripts/lake.sh simulate-swing  # 7 swing states, 5 min replay
 bash scripts/lake.sh inspect-live    # inspect bronze/election_live and DLQ
 bash scripts/lake.sh check4          # chunk-4 acceptance test T06
 ```
+
+## Silver Quality, Deduplication & Quarantine (chunk 5)
+
+```bash
+bash scripts/lake.sh test-rules      # 11 unit tests of Silver rules (no services needed)
+bash scripts/lake.sh bronze-batch    # landing -> Bronze Delta (medsl_history, census_acs)
+bash scripts/lake.sh silver-batch    # Bronze -> Silver batch (history_county, census_county)
+bash scripts/lake.sh up-silver-live  # continuous Bronze -> Silver live MERGE (Spark UI :4041)
+bash scripts/lake.sh check5          # chunk-5 acceptance test T08
+```

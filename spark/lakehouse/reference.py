@@ -25,3 +25,16 @@ ELECTION_YEARS = (2000, 2004, 2008, 2012, 2016, 2020)
 # Party labels used everywhere downstream of Silver.
 DEMOCRAT, REPUBLICAN, OTHER = "DEMOCRAT", "REPUBLICAN", "OTHER"
 PARTIES = (DEMOCRAT, REPUBLICAN, OTHER)
+
+# County FIPS that changed between 2000 and 2020. Both Silver tables (MEDSL and
+# ACS) are harmonised to the CURRENT code so that every year joins:
+#   46113 Shannon County, SD  -> 46102 Oglala Lakota County (renamed 2015)
+#   51515 Bedford city, VA    -> 51019 Bedford County (merged 2013)
+FIPS_REMAP = {"46113": "46102", "51515": "51019"}
+
+# MEDSL reports Alaska by state house district (02001...02040), not by borough:
+# these units are valid for state totals but are not Census counties.
+DISTRICT_STATES = ("AK",)
+
+# Census annotation values (never real estimates) -> NULL in Silver.
+CENSUS_SENTINELS = (-999999999, -888888888, -777777777, -666666666, -555555555, -333333333, -222222222)

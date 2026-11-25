@@ -41,6 +41,12 @@ Usage: bash scripts/lake.sh <command>
   simulate-swing   chunk 4 - 7 swing states, 5 minutes (demo size)
   inspect-live     chunk 4 - counts and samples of the live Bronze tables
   check4           every chunk-4 acceptance test (T06 end-to-end)
+  test-rules       chunk 5 - unit tests of the Silver rules (no MinIO needed)
+  bronze-batch     chunk 5 - landing files -> Bronze Delta (MEDSL + Census)
+  silver-batch     chunk 5 - Bronze -> Silver history + census (full recompute)
+  up-silver-live   chunk 5 - start continuous Bronze -> Silver live job (:4041)
+  silver-live-once chunk 5 - process live Bronze backlog once, then stop
+  check5           every chunk-5 acceptance test (T08 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -98,6 +104,19 @@ case "$cmd" in
   simulate-swing) dc run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5 --run-id swing2020 "$@" ;;
   inspect-live)   dc run --rm spark python jobs/inspect_bronze_live.py "$@" ;;
   check4)         bash scripts/check_chunk4.sh ;;
+  # Chunk 5: Bronze batch + Silver quality, deduplication, quarantine & MERGE
+  test-rules)       dc run --rm --no-deps spark python -m unittest discover -s tests -v ;;
+  bronze-batch)
+    dc run --rm spark python jobs/bronze_history.py
+    dc run --rm spark python jobs/bronze_census.py
+    ;;
+  silver-batch)
+    dc run --rm spark python jobs/silver_history.py
+    dc run --rm spark python jobs/silver_census.py
+    ;;
+  up-silver-live)   dc up -d silver-live ;;
+  silver-live-once) dc run --rm spark python jobs/silver_live.py --once ;;
+  check5)           bash scripts/check_chunk5.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;
