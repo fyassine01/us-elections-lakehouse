@@ -297,6 +297,19 @@ services:
     ports:
       - "127.0.0.1:4042:4040"   # Spark UI of this job
 
+  # Chunk 10: re-publishes the latest run to PostgreSQL when Gold live changes,
+  # so the dashboard follows a simulated night within about a minute.
+  # Never started by Airflow (the job runner refuses --watch).
+  publish-live:
+    <<: *spark-common
+    command: ["python", "jobs/publish_dw.py", "--scope", "live", "--watch", "20"]
+    profiles: ["live"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      <<: *spark-env
+      SPARK_DRIVER_MEMORY: 1g
+
   # ---------------------------------------------------------------- MLflow
   # Tracking server + model registry (chunk 8). UI: http://localhost:5000
   # Least privilege: it gets the MinIO APP account (not root) and only the
@@ -402,6 +415,39 @@ services:
       airflow-init:
         condition: service_completed_successfully
       spark-runner:
+        condition: service_healthy
+
+  # ------------------------------------------------------------- dashboard (chunk 10)
+  # Streamlit, http://localhost:8501. Reads PostgreSQL ONLY, with the read-only
+  # role: it gets those variables and nothing else from .env.
+  dashboard:
+    build: ./dashboard
+    image: elections-dashboard:1.0
+    environment:
+      DASHBOARD_DB_HOST: postgres
+      DASHBOARD_DB_PORT: "5432"
+      DASHBOARD_DB_NAME: ${POSTGRES_DB}
+      DASHBOARD_DB_USER: ${DASHBOARD_DB_USER}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD}
+      DASHBOARD_REFRESH_SECONDS: ${DASHBOARD_REFRESH_SECONDS:-15}
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./dashboard:/app:ro        # edit a page, then "Rerun" in the browser
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      postgres:
         condition: service_healthy
 
   # ------------------------------------------------------------- simulator

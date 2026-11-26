@@ -70,6 +70,11 @@ Usage: bash scripts/lake.sh <command>
   maintain         chunk 9 - Delta OPTIMIZE + VACUUM 168 h (--dry-run)
   inspect-dw       chunk 9 - warehouse checks T15 as read-only role (--require-live)
   check9           every chunk-9 acceptance test (T14 + T15 end-to-end)
+  up-dashboard     chunk 10 - build + start Streamlit dashboard (http://localhost:8501)
+  up-live-serving  chunk 10 - start silver-live + gold-live + publish-live
+  dashboard-test   chunk 10 - dashboard unit tests (no database needed)
+  dashboard-smoke  chunk 10 - render every page against real warehouse (T16)
+  check10          every chunk-10 acceptance test (T16 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -185,6 +190,18 @@ case "$cmd" in
   maintain)     dc run --rm spark python jobs/maintain_delta.py --retention-hours 168 "$@" ;;
   inspect-dw)   dc run --rm spark python jobs/inspect_dw.py "$@" ;;
   check9)       bash scripts/check_chunk9.sh ;;
+  # Chunk 10: Streamlit decision dashboard & live publishing service
+  up-dashboard)
+    dc up -d --build dashboard
+    echo "Dashboard: http://localhost:8501"
+    ;;
+  up-live-serving)
+    dc up -d silver-live
+    dc --profile live up -d gold-live publish-live
+    ;;
+  dashboard-test)  dc run --rm --no-deps dashboard python -m unittest discover -s tests -v ;;
+  dashboard-smoke) dc exec -T dashboard python -m tests.smoke --require-data ;;
+  check10)         bash scripts/check_chunk10.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

@@ -9,7 +9,8 @@ TARGETS := help env config build up status smoke unit check psql stop down reset
            db-migrate gx check6 \
            gold-batch gold-live up-gold-live gold-sql inspect-gold check7 \
            up-mlflow train predict-live inspect-ml check8 \
-           env-update up-airflow airflow dag-batch dag-live publish-dw maintain inspect-dw check9
+           env-update up-airflow airflow dag-batch dag-live publish-dw maintain inspect-dw check9 \
+           up-dashboard up-live-serving dashboard-test dashboard-smoke check10
 
 .PHONY: $(TARGETS) logs
 $(TARGETS):

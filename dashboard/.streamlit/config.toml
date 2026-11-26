@@ -1,0 +1,18 @@
+# Streamlit settings (read from /app/.streamlit/config.toml, the working directory).
+[server]
+headless = true
+address = "0.0.0.0"
+port = 8501
+enableXsrfProtection = true
+maxUploadSize = 1            # the dashboard takes no upload
+runOnSave = false
+
+[browser]
+gatherUsageStats = false     # no telemetry sent to Streamlit
+
+[client]
+toolbarMode = "viewer"       # no developer menu for visitors
+showErrorDetails = false     # never show a traceback in the page
+
+[theme]
+primaryColor = "#2166ac"

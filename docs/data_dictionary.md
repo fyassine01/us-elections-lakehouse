@@ -321,6 +321,22 @@ Gold Delta tables are published atomically to PostgreSQL (`elections_dw`) by `jo
 
 ---
 
+## D1–D4. Streamlit decision dashboard indicators (chunk 10)
+
+The dashboard (`http://localhost:8501`, service `dashboard`) connects **only** to PostgreSQL (`elections_dw`) using the read-only `dashboard_ro` account (`default_transaction_read_only=on`, `statement_timeout=15000`, `TimeZone=UTC`) and displays a permanent **SIMULATED DATA** banner.
+
+| Page | Queries (`dashboard/lib/queries.py`) | Key Business Rules (`dashboard/lib/indicators.py`) |
+|---|---|---|
+| **Election night (live)** (`views/live.py`) | `LIVE_LATEST`, `PREVIOUS_RESULT`, `LIVE_NATIONAL_TIMELINE`, `LIVE_STATE_TIMELINE` | States with data, votes counted (summed across states at latest snapshot, never across snapshots), reporting rate (`fmt_pct_reporting()` returns `"not available"` unless `expected_reliable = true`), national D−R margin, last event age (`fmt_age()`), electoral votes of states led |
+| **Swing states and model** (`views/swing.py`) | `SWING_LATEST`, `FLIP_SCORES` | Pre-election `flip_probability` + `risk_band()` (`flip predicted` / `watch` / `low`) paired with `live_signal`; 2020 held-out test evaluation (real flips, caught, false alarms, missed) |
+| **History 2000–2020** (`views/history.py`) | `HISTORY_YEARS`, `HISTORY_NATIONAL`, `HISTORY_STATES`, `STATES`, `COUNTY_HISTORY` | Real batch-layer MEDSL + Census ACS results (electoral votes, popular vote margin, flipped states per election, county margin vs median income) |
+| **Data quality and freshness** (`views/quality.py`) | `FRESHNESS`, `DQ_LIVE_TOTALS`, `DQ_LIVE_BATCHES`, `DQ_RULE_FAILURES`, `DQ_BATCH_LATEST`, `GX_LATEST`, `RECON_SUMMARY`, `RECON_REASONS`, `RECON_GAPS` | Dataset freshness ages, live rejection & duplicate rates (`quality_rates()`), rule failure breakdown, GX suite status (`quarantine_negative_control` expected failure), Lambda reconciliation summary (`0` unexplained gaps) |
+
+- **Empty/unreachable state**: `safe_query()` catches `DataUnavailable` and renders `"Waiting for data: ..."` with an actionable hint instead of a traceback (verified headlessly by `dashboard/tests/test_pages_without_db.py`).
+- **Continuous live serving (`publish-live`)**: `jobs/publish_dw.py --scope live --watch 20` coordinates with Airflow via PostgreSQL session advisory lock (`pg_try_advisory_lock(7200909)`) so simulated runs reach the dashboard within ~1 minute.
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.

@@ -1,0 +1,10 @@
+# Streamlit dashboard (chunk 10). Exact pins: the image must build the same way
+# in six months. pandas 2.1.4 is the guide's pin; its wheels are built for
+# numpy 1.x, so numpy stays below 2 (numpy 2 makes pandas 2.1 crash on import).
+streamlit==1.39.0
+pandas==2.1.4
+numpy==1.26.4
+pyarrow==16.1.0
+SQLAlchemy==2.0.31
+psycopg2-binary==2.9.9
+plotly==5.22.0

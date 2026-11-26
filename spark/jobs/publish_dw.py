@@ -3,6 +3,7 @@
     docker compose run --rm spark python jobs/publish_dw.py --scope batch
     docker compose run --rm spark python jobs/publish_dw.py --scope live [--run-id swing2020]
     docker compose run --rm spark python jobs/publish_dw.py --scope all --check-only
+    docker compose --profile live up -d publish-live   # chunk 10: --scope live --watch 20
 
 How (atomic for the dashboard)
   1. Spark JDBC writes every target into the schema "stage" (stage.<table>,
@@ -12,13 +13,25 @@ How (atomic for the dashboard)
      new one, never an empty or half-written table.
   3. Row counts in dw are compared with Gold; dw.pipeline_freshness is updated.
 
+Only one publisher at a time: a PostgreSQL advisory lock is held from the
+first stage write to the commit, so Airflow (refresh_serving) and the
+publish-live service (chunk 10) can never interleave on the same stage tables.
+
+Watch mode (chunk 10, service publish-live, never started by Airflow): every N
+seconds, re-publish the live scope when gold/state_live or
+gold/state_predictions got a new Delta version. With the gold-live service
+this brings a simulated night into PostgreSQL within about a minute.
+
 Scopes
   batch : dim_county (upsert), fact_state_history, fact_county_history, fact_flip_score
   live  : live_run (upsert), fact_state_live, fact_swing_prediction, fact_reconciliation
           for ONE simulation run (default: the run most recently written to Gold)
 """
 import argparse
+import contextlib
+import signal
 import sys
+import time
 from dataclasses import dataclass
 
 import psycopg2
@@ -27,7 +40,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.config import GOLD, SETTINGS, table_path
 from lakehouse.dq import update_freshness
-from lakehouse.gold import check_run_id, is_delta
+from lakehouse.gold import check_run_id, is_delta, table_version
 from lakehouse.session import create_spark
 
 
@@ -124,6 +137,31 @@ def live_frames(spark: SparkSession, run_id: str) -> dict[str, DataFrame]:
     return frames
 
 
+PUBLISH_LOCK = 7_200_909          # any constant: the key of the advisory lock
+
+
+@contextlib.contextmanager
+def publish_lock(wait_seconds: int = 600):
+    """Session-level advisory lock on its own connection, held for the whole publish."""
+    conn = psycopg2.connect(host=SETTINGS.pg_host, port=SETTINGS.pg_port, dbname=SETTINGS.pg_db,
+                            user=SETTINGS.pg_user, password=SETTINGS.pg_password, connect_timeout=10)
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            deadline = time.monotonic() + wait_seconds
+            while True:
+                cur.execute("SELECT pg_try_advisory_lock(%s)", (PUBLISH_LOCK,))
+                if cur.fetchone()[0]:
+                    break
+                if time.monotonic() > deadline:
+                    raise TimeoutError("another publish_dw has held the lock for too long")
+                print("[publish] another publish is running, waiting...", flush=True)
+                time.sleep(5)
+        yield
+    finally:
+        conn.close()                      # closing the session releases the lock
+
+
 def to_stage(df: DataFrame, name: str, columns: list[str]) -> int:
     out = df.select(*columns)
     (out.write.format("jdbc").mode("overwrite")
@@ -180,14 +218,53 @@ def publish(spark: SparkSession, scope: str, frames: dict[str, DataFrame], targe
     return ok
 
 
+def publish_live(spark: SparkSession, run_id: str | None) -> bool:
+    run_id = run_id or latest_gold_run(spark)
+    if not run_id:
+        print("[publish] no simulation run in gold/state_live: live scope skipped")
+        return True
+    run_id = check_run_id(run_id)
+    print(f"[publish] live scope: run {run_id}")
+    return publish(spark, "live", live_frames(spark, run_id), LIVE, {"run_id": run_id})
+
+
+def watch(spark: SparkSession, seconds: int, run_id: str | None) -> int:
+    """Service publish-live: cheap Delta version check, publish only on change."""
+    stop = {"requested": False}
+    signal.signal(signal.SIGTERM, lambda *_: stop.update(requested=True))
+    signal.signal(signal.SIGINT, lambda *_: stop.update(requested=True))
+    last_seen = None
+    while not stop["requested"]:
+        try:
+            seen = (table_version(spark, GOLD, "state_live"), table_version(spark, GOLD, "state_predictions"))
+            if seen[0] is not None and seen != last_seen:
+                with publish_lock():
+                    publish_live(spark, run_id)
+                last_seen = seen
+        except Exception as exc:  # noqa: BLE001 - keep serving; the next round retries
+            print(f"[publish] round failed: {exc}", flush=True)
+        for _ in range(seconds):
+            if stop["requested"]:
+                break
+            time.sleep(1)
+    spark.stop()
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--scope", choices=["batch", "live", "all"], default="all")
     p.add_argument("--run-id", default=None, help="live scope: simulation run (default: latest in Gold)")
     p.add_argument("--check-only", action="store_true", help="only verify that the Gold inputs exist")
+    p.add_argument("--watch", type=int, default=0, metavar="SECONDS",
+                   help="live scope only: re-publish when Gold live changes, every N seconds (0 = once)")
     args = p.parse_args()
+    if args.watch and (args.scope != "live" or args.check_only):
+        p.error("--watch needs --scope live and no --check-only")
 
     spark = create_spark("publish-dw")
+    if args.watch:                 # waits for Gold live to appear instead of failing
+        return watch(spark, args.watch, args.run_id)
     scopes = ["batch", "live"] if args.scope == "all" else [args.scope]
     missing = [f"{s}:{t}" for s in scopes for t in REQUIRED[s] if not is_delta(spark, table_path(GOLD, t))]
     if missing:
@@ -198,16 +275,11 @@ def main() -> int:
         return 0
 
     ok = True
-    if "batch" in scopes:
-        ok &= publish(spark, "batch", batch_frames(spark), BATCH, {})
-    if "live" in scopes:
-        run_id = args.run_id or latest_gold_run(spark)
-        if not run_id:
-            print("[publish] no simulation run in gold/state_live: live scope skipped")
-        else:
-            run_id = check_run_id(run_id)
-            print(f"[publish] live scope: run {run_id}")
-            ok &= publish(spark, "live", live_frames(spark, run_id), LIVE, {"run_id": run_id})
+    with publish_lock():
+        if "batch" in scopes:
+            ok &= publish(spark, "batch", batch_frames(spark), BATCH, {})
+        if "live" in scopes:
+            ok &= publish_live(spark, args.run_id)
     spark.stop()
     print("[publish] DONE" if ok else "[publish] FAILED: counts differ between Gold and dw")
     return 0 if ok else 1

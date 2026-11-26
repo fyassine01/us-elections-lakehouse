@@ -126,3 +126,16 @@ bash scripts/lake.sh check9          # chunk-9 acceptance test (T14 + T15 end-to
 ```
 
 Guide: `docs/chunks/CHUNK_09_airflow_serving.md`.
+
+## Streamlit Decision Dashboard (chunk 10)
+
+```bash
+bash scripts/lake.sh env-update       # add DASHBOARD_REFRESH_SECONDS=15 to .env
+bash scripts/lake.sh dashboard-test   # 15 unit tests (indicators, SQL safety, headless empty-DB waiting check)
+bash scripts/lake.sh up-dashboard     # build & start Streamlit 1.39.0 (http://localhost:8501)
+bash scripts/lake.sh dashboard-smoke  # T16 headless smoke check against real warehouse
+bash scripts/lake.sh up-live-serving  # start silver-live + gold-live + publish-live for ~1 min live updates
+bash scripts/lake.sh check10          # chunk-10 acceptance test T16 end-to-end
+```
+
+Guide: `docs/chunks/CHUNK_10_streamlit_dashboard.md`.
