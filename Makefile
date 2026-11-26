@@ -7,7 +7,8 @@ TARGETS := help env config build up status smoke unit check psql stop down reset
            up-stream simulate simulate-swing inspect-live check4 \
            test-rules bronze-batch silver-batch up-silver-live silver-live-once check5 \
            db-migrate gx check6 \
-           gold-batch gold-live up-gold-live gold-sql inspect-gold check7
+           gold-batch gold-live up-gold-live gold-sql inspect-gold check7 \
+           up-mlflow train predict-live inspect-ml check8
 
 .PHONY: $(TARGETS) logs
 $(TARGETS):

@@ -56,6 +56,11 @@ Usage: bash scripts/lake.sh <command>
   gold-sql         chunk 7 - run Spark SQL analytics queries (--query <name>)
   inspect-gold     chunk 7 - checks T10 + T11 on the latest run (or --run-id <id>)
   check7           every chunk-7 acceptance test (T10 + T11 end-to-end)
+  up-mlflow        chunk 8 - start the MLflow tracking server (UI http://localhost:5000)
+  train            chunk 8 - Gold ml_features + MLlib training, tracked in MLflow
+  predict-live     chunk 8 - score a simulation run -> gold/state_predictions (--run-id <id>)
+  inspect-ml       chunk 8 - checks T12 + T13
+  check8           every chunk-8 acceptance test (T12 + T13)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -143,6 +148,15 @@ case "$cmd" in
   gold-sql)     dc run --rm spark python jobs/gold_sql.py "$@" ;;
   inspect-gold) dc run --rm spark python jobs/inspect_gold.py "$@" ;;
   check7)       bash scripts/check_chunk7.sh ;;
+  # Chunk 8: Spark MLlib + MLflow tracking & model registry
+  up-mlflow)
+    dc up -d --build mlflow
+    echo "MLflow UI: http://localhost:5000"
+    ;;
+  train)        dc run --rm spark python jobs/train_flip_model.py "$@" ;;
+  predict-live) dc run --rm spark python jobs/predict_live.py "$@" ;;
+  inspect-ml)   dc run --rm spark python jobs/inspect_ml.py "$@" ;;
+  check8)       bash scripts/check_chunk8.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

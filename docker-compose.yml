@@ -256,6 +256,44 @@ services:
     ports:
       - "127.0.0.1:4042:4040"   # Spark UI of this job
 
+  # ---------------------------------------------------------------- MLflow
+  # Tracking server + model registry (chunk 8). UI: http://localhost:5000
+  # Least privilege: it gets the MinIO APP account (not root) and only the
+  # PostgreSQL variables it needs (no env_file with every secret).
+  mlflow:
+    build: ./mlflow
+    image: elections-mlflow:2.14.1
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+    # $$ = expanded INSIDE the container, so the password is not written into
+    # the compose configuration (docker compose config / docker inspect).
+    command:
+      - sh
+      - -c
+      - >-
+        exec mlflow server --host 0.0.0.0 --port 5000 --workers 2
+        --backend-store-uri "postgresql+psycopg2://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@postgres:5432/mlflow"
+        --artifacts-destination s3://mlflow/artifacts
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
   # ------------------------------------------------------------- simulator
   # Election-night replay of 2020. Not started by "up"; run it explicitly:
   #   docker compose run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5

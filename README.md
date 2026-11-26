@@ -97,3 +97,16 @@ bash scripts/lake.sh check7          # chunk-7 acceptance test (T10 + T11 end-to
 
 Reconciliation reports are written to `reports/reconciliation/<run_id>.md` (and `.json`).
 Guide: `docs/chunks/CHUNK_07_gold_reconciliation.md`.
+
+## Machine Learning with Spark MLlib & MLflow (chunk 8)
+
+```bash
+bash scripts/lake.sh up-mlflow       # build & start MLflow 2.14.1 server (http://localhost:5000)
+bash scripts/lake.sh train           # build gold/ml_features, train RF vs GBT (time-ordered folds), register @current
+bash scripts/lake.sh predict-live    # score latest simulation run -> gold/state_predictions
+bash scripts/lake.sh inspect-ml      # acceptance checks T12a-e and T13a-d
+bash scripts/lake.sh check8          # chunk-8 acceptance test (T12 + T13 end-to-end)
+```
+
+Model cards are written to `reports/ml/flip-<ts>.md` and logged as MLflow artifacts (`us-elections-flip`, model `state_flip_classifier@current`).
+Guide: `docs/chunks/CHUNK_08_mllib_mlflow.md`.

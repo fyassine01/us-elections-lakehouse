@@ -1,0 +1,5 @@
+# MLflow tracking server (chunk 8). Pinned: the Spark image uses the same mlflow version.
+mlflow==2.14.1
+sqlalchemy==2.0.31       # SQLAlchemy 2.1 removed FallbackAsyncAdaptedQueuePool used by mlflow 2.14.1
+psycopg2-binary==2.9.9   # PostgreSQL backend store (database "mlflow")
+boto3==1.34.131          # S3 client for the MinIO artifact store (bucket "mlflow")

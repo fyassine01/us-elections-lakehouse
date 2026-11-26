@@ -266,6 +266,30 @@ All Gold transformations are declarative Spark SQL files in `spark/sql/gold/*.sq
 
 ---
 
+## M1–M3. Machine learning tables & MLflow registry (chunk 8)
+
+| Table | Path | Grain / Key | Mode | Producer |
+|---|---|---|---|---|
+| `gold.ml_features` | `s3a://gold/ml_features` | `(election_year, state_po)` | Batch overwrite (partitioned by `election_year`) | `spark/sql/gold/ml_features.sql` (`jobs/train_flip_model.py`) |
+| `gold.state_flip_scores` | `s3a://gold/state_flip_scores` | `(election_year, state_po)` | Batch overwrite (partitioned by `election_year`) | `jobs/train_flip_model.py` |
+| `gold.state_predictions` | `s3a://gold/state_predictions` | `(run_id, election_year, snapshot_ts, state_po)` | Per-run `replaceWhere` (partitioned by `run_id`) | `jobs/predict_live.py` |
+
+### Key ML & MLOps rules
+
+1. **Zero target leakage (`gold.ml_features`)**:
+   - Label: `label = CAST(flipped AS INT)` (`1` if state's winning party changed vs `Y-4`, `0` otherwise).
+   - Every predictor of row `Y` uses only `Y-4` and `Y-8` (`prev_margin_pct`, `prev2_margin_pct`, `margin_trend`, `abs_prev_margin`, `prev_two_party_margin_pct`, `prev_other_share_pct`, `prev_turnout_growth`, `prev_winner_dem`) and the latest ACS vintage published before `Y` (`log_population`, `income_k`, `bachelor_rate`, `census_region`; flagged by `acs_published_before_election`).
+   - `FORBIDDEN_FEATURES` in `lakehouse/ml.py` blocks any target-year column at import time, in unit tests (`test_ml.py`), and in `inspect_ml.py` (`T12b`).
+2. **Temporal validation & class balancing**:
+   - Split strictly by election year: train `2008, 2012, 2016`, test `2020` (`test_year > max(train_years)`).
+   - Four candidates (`rf_depth3`, `rf_depth5`, `gbt_depth2`, `gbt_depth3`) are compared via rolling temporal folds inside the training years (`[2008] -> 2012`, `[2008, 2012] -> 2016`) using balanced class weights computed on the training fold only; `2020` is evaluated **once** and compared against two naive baselines (`never_flip` and `close_prev_margin_lt_5`).
+3. **MLflow tracking & registry (`http://localhost:5000`)**:
+   - PostgreSQL backend store (`mlflow` database) + proxied MinIO artifact store (`s3://mlflow/artifacts`).
+   - Experiment `us-elections-flip`: logs parent run + 4 nested candidate runs, Delta dataset version (`dataset_delta_version`), JSON reports, Markdown model card (`reports/ml/flip-<ts>.md`), and registers `state_flip_classifier` with alias `@current`.
+   - `jobs/predict_live.py` loads `models:/state_flip_classifier@current` and pairs the pre-election flip probability with the live snapshot signal (`previous winner leading`, `other party leading`, `not reporting`).
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.
