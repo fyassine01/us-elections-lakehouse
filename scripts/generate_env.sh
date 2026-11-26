@@ -18,5 +18,10 @@ while grep -q 'change_me_[a-z0-9_]*' .env; do
   secret=${random:0:24}
   sed -i "s/${placeholder}/${secret}/" .env
 done
+# Airflow needs a real Fernet key (32 bytes, url-safe base64), not a plain secret.
+if grep -q '^AIRFLOW_FERNET_KEY=$' .env; then
+  fernet=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '\n')
+  sed -i "s|^AIRFLOW_FERNET_KEY=$|AIRFLOW_FERNET_KEY=${fernet}|" .env
+fi
 chmod 600 .env 2>/dev/null || true   # no-op on NTFS, effective on Linux/WSL
 echo ".env created with random local secrets."

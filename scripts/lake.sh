@@ -61,6 +61,15 @@ Usage: bash scripts/lake.sh <command>
   predict-live     chunk 8 - score a simulation run -> gold/state_predictions (--run-id <id>)
   inspect-ml       chunk 8 - checks T12 + T13
   check8           every chunk-8 acceptance test (T12 + T13)
+  env-update       chunk 9 - add new .env.example keys to existing .env
+  up-airflow       chunk 9 - start spark-runner + Airflow (UI http://localhost:8080)
+  airflow          chunk 9 - run Airflow CLI in airflow-scheduler
+  dag-batch        chunk 9 - unpause + trigger batch_pipeline DAG (T14)
+  dag-live         chunk 9 - unpause + trigger refresh_serving DAG
+  publish-dw       chunk 9 - Gold -> PostgreSQL warehouse (--scope batch|live|all)
+  maintain         chunk 9 - Delta OPTIMIZE + VACUUM 168 h (--dry-run)
+  inspect-dw       chunk 9 - warehouse checks T15 as read-only role (--require-live)
+  check9           every chunk-9 acceptance test (T14 + T15 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -157,6 +166,25 @@ case "$cmd" in
   predict-live) dc run --rm spark python jobs/predict_live.py "$@" ;;
   inspect-ml)   dc run --rm spark python jobs/inspect_ml.py "$@" ;;
   check8)       bash scripts/check_chunk8.sh ;;
+  # Chunk 9: Airflow orchestration & PostgreSQL serving warehouse
+  env-update)   bash scripts/env_update.sh ;;
+  up-airflow)
+    dc --profile orchestration up -d --build spark-runner airflow-init airflow-webserver airflow-scheduler
+    echo "Airflow UI: http://localhost:8080  (login: AIRFLOW_ADMIN_USER / AIRFLOW_ADMIN_PASSWORD in .env)"
+    ;;
+  airflow)      dc --profile orchestration exec airflow-scheduler airflow "$@" ;;
+  dag-batch)
+    dc --profile orchestration exec airflow-scheduler airflow dags unpause batch_pipeline
+    dc --profile orchestration exec airflow-scheduler airflow dags trigger batch_pipeline
+    ;;
+  dag-live)
+    dc --profile orchestration exec airflow-scheduler airflow dags unpause refresh_serving
+    dc --profile orchestration exec airflow-scheduler airflow dags trigger refresh_serving
+    ;;
+  publish-dw)   dc run --rm spark python jobs/publish_dw.py "$@" ;;
+  maintain)     dc run --rm spark python jobs/maintain_delta.py --retention-hours 168 "$@" ;;
+  inspect-dw)   dc run --rm spark python jobs/inspect_dw.py "$@" ;;
+  check9)       bash scripts/check_chunk9.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

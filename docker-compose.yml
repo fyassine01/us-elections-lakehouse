@@ -29,6 +29,8 @@ x-spark-common: &spark-common
     POSTGRES_DB: ${POSTGRES_DB:-elections_dw}
     POSTGRES_USER: ${POSTGRES_USER:?run scripts/generate_env.sh first}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/generate_env.sh first}
+    DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard_ro}
+    DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?run scripts/generate_env.sh first}
     SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
     SPARK_SHUFFLE_PARTITIONS: ${SPARK_SHUFFLE_PARTITIONS:-4}
     MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
@@ -45,6 +47,45 @@ x-spark-common: &spark-common
       condition: service_healthy
     kafka-init:
       condition: service_completed_successfully
+
+# Airflow (chunk 9): settings shared by airflow-init, -webserver and -scheduler.
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+  AIRFLOW__CORE__DEFAULT_TIMEZONE: utc
+  AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
+  AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-}
+  AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+  AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+  # Laptop tolerance: with Spark, NiFi, Kafka and MLflow sharing a few GB, task
+  # heartbeats and DAG parsing can stall for a minute. Without these, healthy
+  # long Spark tasks get killed as "zombies" (SIGTERM) and the DAG fails.
+  AIRFLOW__SCHEDULER__SCHEDULER_ZOMBIE_TASK_THRESHOLD: "900"
+  AIRFLOW__CORE__DAG_FILE_PROCESSOR_TIMEOUT: "180"
+  AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "60"
+  AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+  # Read-only warehouse connection (the dashboard role): DAG checks only SELECT.
+  AIRFLOW_CONN_ELECTIONS_DW_RO: postgresql://${DASHBOARD_DB_USER:-dashboard_ro}:${DASHBOARD_DB_PASSWORD}@postgres:5432/elections_dw
+  SPARK_RUNNER_URL: http://spark-runner:8099
+  SPARK_RUNNER_TOKEN: ${SPARK_RUNNER_TOKEN:-}
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+
+x-airflow-common: &airflow-common
+  build: ./airflow
+  image: elections-airflow:2.9.3
+  user: "${AIRFLOW_UID:-50000}:0"
+  profiles: ["orchestration"]
+  restart: unless-stopped
+  environment: *airflow-env
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - ./airflow/tests:/opt/airflow/tests:ro
+    - airflow_logs:/opt/airflow/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
 
 services:
   # ------------------------------------------------------------ PostgreSQL
@@ -294,6 +335,75 @@ services:
       minio-init:
         condition: service_completed_successfully
 
+  # ------------------------------------------------------- orchestration (chunk 9)
+  # Spark job runner: Airflow starts Spark jobs through it (HTTP + token).
+  # NO "ports:" on purpose: reachable only from the Docker network.
+  spark-runner:
+    <<: *spark-common
+    command: ["python", "runner/server.py"]
+    profiles: ["orchestration"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      <<: *spark-env
+      SPARK_RUNNER_TOKEN: ${SPARK_RUNNER_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8099/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        set -e
+        airflow db migrate
+        if ! airflow users list -o plain | grep -qw "$${AIRFLOW_ADMIN_USER}"; then
+          airflow users create --role Admin --username "$${AIRFLOW_ADMIN_USER}" \
+            --password "$${AIRFLOW_ADMIN_PASSWORD}" --firstname Admin --lastname Lakehouse \
+            --email admin@example.invalid
+        fi
+        airflow pools set spark 1 "Spark jobs: one JVM at a time on a laptop"
+        echo "airflow-init done"
+    environment:
+      <<: *airflow-env
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-}
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8974/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      spark-runner:
+        condition: service_healthy
+
   # ------------------------------------------------------------- simulator
   # Election-night replay of 2020. Not started by "up"; run it explicitly:
   #   docker compose run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5
@@ -319,3 +429,4 @@ volumes:
   nifi_content:
   nifi_provenance:
   nifi_logs:
+  airflow_logs:

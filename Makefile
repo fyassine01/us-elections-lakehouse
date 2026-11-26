@@ -8,11 +8,12 @@ TARGETS := help env config build up status smoke unit check psql stop down reset
            test-rules bronze-batch silver-batch up-silver-live silver-live-once check5 \
            db-migrate gx check6 \
            gold-batch gold-live up-gold-live gold-sql inspect-gold check7 \
-           up-mlflow train predict-live inspect-ml check8
+           up-mlflow train predict-live inspect-ml check8 \
+           env-update up-airflow airflow dag-batch dag-live publish-dw maintain inspect-dw check9
 
 .PHONY: $(TARGETS) logs
 $(TARGETS):
-	@$(LAKE) $@ $(if $(q),--query $(q)) $(if $(run),--run-id $(run))
+	@$(LAKE) $@ $(if $(c),$(c)) $(if $(scope),--scope $(scope)) $(if $(dry),--dry-run) $(if $(live),--require-live) $(if $(q),--query $(q)) $(if $(run),--run-id $(run))
 
 logs:  ## make logs s=kafka
 	@$(LAKE) logs $(s)

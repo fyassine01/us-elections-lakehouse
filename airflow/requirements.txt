@@ -1,0 +1,10 @@
+# Extra packages of the Airflow image (chunk 9), installed WITH the official
+# Airflow 2.9.3 constraints so nothing upgrades Airflow's own dependencies.
+# The DAGs only call HTTP (Spark runner, MLflow) and PostgreSQL: Spark itself
+# is NOT installed here, it runs in the Spark image.
+apache-airflow==2.9.3
+apache-airflow-providers-postgres
+boto3
+pandas
+pyarrow
+requests

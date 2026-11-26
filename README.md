@@ -110,3 +110,19 @@ bash scripts/lake.sh check8          # chunk-8 acceptance test (T12 + T13 end-to
 
 Model cards are written to `reports/ml/flip-<ts>.md` and logged as MLflow artifacts (`us-elections-flip`, model `state_flip_classifier@current`).
 Guide: `docs/chunks/CHUNK_08_mllib_mlflow.md`.
+
+## Airflow Orchestration & PostgreSQL Warehouse (chunk 9)
+
+```bash
+bash scripts/lake.sh env-update      # add Airflow & Spark runner secrets to .env
+bash scripts/lake.sh db-migrate      # apply postgres/init/40-serving-runs.sql
+bash scripts/lake.sh up-airflow      # start spark-runner + Airflow 2.9.3 (http://localhost:8080)
+bash scripts/lake.sh dag-batch       # unpause & trigger batch_pipeline DAG (T14)
+bash scripts/lake.sh dag-live        # unpause & trigger refresh_serving DAG
+bash scripts/lake.sh publish-dw      # atomic Gold -> stage -> dw publishing
+bash scripts/lake.sh maintain        # Delta OPTIMIZE + VACUUM (168 h retention)
+bash scripts/lake.sh inspect-dw      # acceptance checks T15a-g as read-only dashboard_ro role
+bash scripts/lake.sh check9          # chunk-9 acceptance test (T14 + T15 end-to-end)
+```
+
+Guide: `docs/chunks/CHUNK_09_airflow_serving.md`.

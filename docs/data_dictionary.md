@@ -290,6 +290,37 @@ All Gold transformations are declarative Spark SQL files in `spark/sql/gold/*.sq
 
 ---
 
+## W1–W8. PostgreSQL serving warehouse (`dw` & `stage` schemas, chunk 9)
+
+Gold Delta tables are published atomically to PostgreSQL (`elections_dw`) by `jobs/publish_dw.py`: Spark JDBC writes to `stage.<table>` (unreadable by `dashboard_ro`), and a single PostgreSQL transaction swaps/upserts the rows into `dw.<table>` and updates `dw.pipeline_freshness`.
+
+| Table / View | Primary Key / Grain | Scope | Source Gold Table / View Definition |
+|---|---|---|---|
+| `dw.dim_state` | `state_po` (51 rows, seeded in chunk 1) | Static seed | `postgres/init/10-elections-dw.sql` |
+| `dw.dim_election` | `election_year` (6 rows: 2000–2020) | Static seed | `postgres/init/10-elections-dw.sql` |
+| `dw.dim_county` | `county_fips` (upserted on conflict) | `batch` | `gold.county_features` (latest ACS vintage) |
+| `dw.fact_state_history` | `(election_year, state_po)` | `batch` | `gold.state_history` |
+| `dw.fact_county_history` | `(election_year, county_fips)` | `batch` | `gold.county_history` |
+| `dw.fact_flip_score` | `(election_year, state_po)` | `batch` | `gold.state_flip_scores` |
+| `dw.live_run` | `run_id` (upserted on conflict) | `live` | Aggregated from `gold.state_live` |
+| `dw.fact_state_live` | `(run_id, snapshot_ts, state_po)` | `live` | `gold.state_live` (with `ck_live_totals`, `ck_live_pct`, `ck_live_pct_only_if_reliable`) |
+| `dw.fact_swing_prediction` | `(run_id, snapshot_ts, state_po)` | `live` | `gold.state_predictions` |
+| `dw.fact_reconciliation` | `(run_id, grain, entity_key)` | `live` | `gold.reconciliation_county` ∪ `gold.reconciliation_state` |
+| `dw.v_current_run` | Latest published `run_id` | View | `SELECT * FROM dw.live_run ORDER BY published_at DESC LIMIT 1` |
+| `dw.v_state_live_latest` | `state_po` (latest snapshot of current run) | View | `DISTINCT ON (state_po)` over `fact_state_live` ⋈ `v_current_run` ⋈ `dim_state` |
+| `dw.v_swing_latest` | `state_po` (latest prediction of current run) | View | `DISTINCT ON (state_po)` over `fact_swing_prediction` ⋈ `v_current_run` |
+| `dw.v_reconciliation_summary` | `run_id` | View | Summary counts (`counties`, `counties_match`, `counties_unexplained`, `states_match`, `states`) |
+
+### Airflow orchestration (`http://localhost:8080`)
+
+- **Spark job runner (`spark/runner/server.py`, service `spark-runner`)**: internal-only HTTP service (`:8099`, Bearer token `SPARK_RUNNER_TOKEN`, strict job allowlist `ALLOWED_JOBS`, no shell, refuses streaming modes `--watch` and `silver_live` without `--once`).
+- **DAGs (`airflow/dags/`)**:
+  1. `batch_pipeline` (`schedule=None`): `check_sources` → `[ingest_medsl_to_bronze, ingest_census_to_bronze]` → `run_silver_batch` → `run_data_quality` (Great Expectations gate **before** Gold) → `run_gold_batch` → `train_mllib_model` → `log_mlflow` → `publish_gold_to_postgres` → `check_warehouse`.
+  2. `refresh_serving` (`schedule=timedelta(minutes=10)`): `live_data_changed` (`ShortCircuitOperator`) → `verify_gold_tables` → `build_gold_live` → `score_live_run` → `refresh_dw_tables` → `record_freshness`.
+  3. `lakehouse_maintenance` (`schedule="0 3 * * *"`): `validate_live_quality` → `optimize_and_vacuum` (`OPTIMIZE` + `ZORDER` + `VACUUM RETAIN 168 HOURS`).
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.
