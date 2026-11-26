@@ -38,3 +38,37 @@ DISTRICT_STATES = ("AK",)
 
 # Census annotation values (never real estimates) -> NULL in Silver.
 CENSUS_SENTINELS = (-999999999, -888888888, -777777777, -666666666, -555555555, -333333333, -222222222)
+
+# State name, Census region and electoral votes (2012-2020 apportionment).
+# Same values as dw.dim_state (postgres/init/10-elections-dw.sql): Gold uses them
+# for the cube (region) and the live view (electoral votes of a 2020 replay).
+STATE_INFO = {
+    "AL": ("Alabama", "South", 9), "AK": ("Alaska", "West", 3), "AZ": ("Arizona", "West", 11),
+    "AR": ("Arkansas", "South", 6), "CA": ("California", "West", 55), "CO": ("Colorado", "West", 9),
+    "CT": ("Connecticut", "Northeast", 7), "DE": ("Delaware", "South", 3),
+    "DC": ("District of Columbia", "South", 3), "FL": ("Florida", "South", 29),
+    "GA": ("Georgia", "South", 16), "HI": ("Hawaii", "West", 4), "ID": ("Idaho", "West", 4),
+    "IL": ("Illinois", "Midwest", 20), "IN": ("Indiana", "Midwest", 11), "IA": ("Iowa", "Midwest", 6),
+    "KS": ("Kansas", "Midwest", 6), "KY": ("Kentucky", "South", 8), "LA": ("Louisiana", "South", 8),
+    "ME": ("Maine", "Northeast", 4), "MD": ("Maryland", "South", 10),
+    "MA": ("Massachusetts", "Northeast", 11), "MI": ("Michigan", "Midwest", 16),
+    "MN": ("Minnesota", "Midwest", 10), "MS": ("Mississippi", "South", 6),
+    "MO": ("Missouri", "Midwest", 10), "MT": ("Montana", "West", 3), "NE": ("Nebraska", "Midwest", 5),
+    "NV": ("Nevada", "West", 6), "NH": ("New Hampshire", "Northeast", 4),
+    "NJ": ("New Jersey", "Northeast", 14), "NM": ("New Mexico", "West", 5),
+    "NY": ("New York", "Northeast", 29), "NC": ("North Carolina", "South", 15),
+    "ND": ("North Dakota", "Midwest", 3), "OH": ("Ohio", "Midwest", 18), "OK": ("Oklahoma", "South", 7),
+    "OR": ("Oregon", "West", 7), "PA": ("Pennsylvania", "Northeast", 20),
+    "RI": ("Rhode Island", "Northeast", 4), "SC": ("South Carolina", "South", 9),
+    "SD": ("South Dakota", "Midwest", 3), "TN": ("Tennessee", "South", 11), "TX": ("Texas", "South", 38),
+    "UT": ("Utah", "West", 6), "VT": ("Vermont", "Northeast", 3), "VA": ("Virginia", "South", 13),
+    "WA": ("Washington", "West", 12), "WV": ("West Virginia", "South", 5),
+    "WI": ("Wisconsin", "Midwest", 10), "WY": ("Wyoming", "West", 3),
+}
+assert set(STATE_INFO) == set(STATE_FIPS) and sum(v[2] for v in STATE_INFO.values()) == 538
+
+# ACS 5-year vintages pulled in chunk 2. Elections before 2012 use the 2012
+# vintage (the earliest pulled): a documented approximation, used only for the
+# demographic bands of the cube, never for vote counts.
+ACS_VINTAGES = (2012, 2016, 2020)
+

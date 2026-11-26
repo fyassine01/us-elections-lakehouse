@@ -50,6 +50,12 @@ Usage: bash scripts/lake.sh <command>
   db-migrate       apply the idempotent SQL files added after the first start (postgres/init/3x-*.sql)
   gx               chunk 6 - Great Expectations suites + HTML Data Docs (latest simulation run)
   check6           every chunk-6 acceptance test (T09)
+  gold-batch       chunk 7 - Silver -> Gold history, features, cube (Spark SQL)
+  gold-live        chunk 7 - Gold live view + Lambda reconciliation (--run-id <id>)
+  up-gold-live     chunk 7 - start service that rebuilds Gold live every 30 s (:4042)
+  gold-sql         chunk 7 - run Spark SQL analytics queries (--query <name>)
+  inspect-gold     chunk 7 - checks T10 + T11 on the latest run (or --run-id <id>)
+  check7           every chunk-7 acceptance test (T10 + T11 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -130,6 +136,13 @@ case "$cmd" in
     ;;
   gx)     dc run --rm spark python jobs/gx_validate.py "$@" ;;
   check6) bash scripts/check_chunk6.sh ;;
+  # Chunk 7: Gold layer, Spark SQL cube & Lambda reconciliation
+  gold-batch)   dc run --rm spark python jobs/gold_batch.py "$@" ;;
+  gold-live)    dc run --rm spark python jobs/gold_live.py "$@" ;;
+  up-gold-live) dc --profile live up -d gold-live ;;
+  gold-sql)     dc run --rm spark python jobs/gold_sql.py "$@" ;;
+  inspect-gold) dc run --rm spark python jobs/inspect_gold.py "$@" ;;
+  check7)       bash scripts/check_chunk7.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

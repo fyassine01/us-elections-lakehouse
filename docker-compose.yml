@@ -241,6 +241,21 @@ services:
     ports:
       - "127.0.0.1:4041:4040"   # Spark UI of this job
 
+  # Speed layer step 3 (chunk 7): Silver -> Gold state_live + reconciliation,
+  # rebuilt every 30 s while Silver changes. Started explicitly: make up-gold-live
+  gold-live:
+    <<: *spark-common
+    command: ["python", "jobs/gold_live.py", "--watch", "30"]
+    profiles: ["live"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      <<: *spark-env
+      SPARK_DRIVER_MEMORY: 1g
+      GOLD_SNAPSHOT_SECONDS: ${GOLD_SNAPSHOT_SECONDS:-30}
+    ports:
+      - "127.0.0.1:4042:4040"   # Spark UI of this job
+
   # ------------------------------------------------------------- simulator
   # Election-night replay of 2020. Not started by "up"; run it explicitly:
   #   docker compose run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5

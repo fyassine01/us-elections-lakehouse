@@ -83,3 +83,17 @@ Open `reports/gx/gx/uncommitted/data_docs/local_site/index.html` in a browser
 (Windows: `start reports/gx/gx/uncommitted/data_docs/local_site/index.html`).
 The quarantine suite is a **negative control**: it must fail, and every quarantined
 row must be caught by at least one expectation. Guide: `docs/chunks/CHUNK_06_great_expectations.md`.
+
+## Gold Layer, Spark SQL Cube & Lambda Reconciliation (chunk 7)
+
+```bash
+bash scripts/lake.sh gold-batch      # Silver -> Gold batch (state_history, county_history, county_features, election_cube)
+bash scripts/lake.sh gold-live       # Speed layer Gold (state_live, county_live_final) + Lambda reconciliation + report
+bash scripts/lake.sh up-gold-live    # continuous 30 s Gold live rebuild service (Spark UI :4042)
+bash scripts/lake.sh gold-sql        # run the 8 Spark SQL analytics / cube / Delta history queries
+bash scripts/lake.sh inspect-gold    # acceptance checks T10a-e and T11a-e
+bash scripts/lake.sh check7          # chunk-7 acceptance test (T10 + T11 end-to-end)
+```
+
+Reconciliation reports are written to `reports/reconciliation/<run_id>.md` (and `.json`).
+Guide: `docs/chunks/CHUNK_07_gold_reconciliation.md`.

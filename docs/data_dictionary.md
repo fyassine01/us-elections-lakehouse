@@ -233,6 +233,39 @@ Files: HTML `reports/gx/gx/uncommitted/data_docs/local_site/index.html`, JSON
 
 ---
 
+## G1–G8. Gold business tables, OLAP cube & Lambda reconciliation (chunk 7)
+
+All Gold transformations are declarative Spark SQL files in `spark/sql/gold/*.sql`, executed via `lakehouse/sql.py` with named parameter markers (`:run_id`, `:snapshot_seconds`).
+
+| Table | Path | Grain / Key | Mode | SQL file / Producer |
+|---|---|---|---|---|
+| `gold.state_history` | `s3a://gold/state_history` | `(election_year, state_po)` | Batch overwrite | `spark/sql/gold/state_history.sql` (`jobs/gold_batch.py`) |
+| `gold.county_history` | `s3a://gold/county_history` | `(election_year, county_fips)` | Batch overwrite (partitioned by `election_year`) | `spark/sql/gold/county_history.sql` (`jobs/gold_batch.py`) |
+| `gold.county_features` | `s3a://gold/county_features` | `(vintage, county_fips)` | Batch overwrite (partitioned by `vintage`) | `spark/sql/gold/county_features.sql` (`jobs/gold_batch.py`) |
+| `gold.election_cube` | `s3a://gold/election_cube` | `(election_year, census_region, state_po, size_band, income_band)` | Batch overwrite (partitioned by `election_year`) | `spark/sql/gold/election_cube.sql` (`jobs/gold_batch.py`) |
+| `gold.state_live` | `s3a://gold/state_live` | `(run_id, election_year, snapshot_ts, state_po)` | Per-run `replaceWhere` (partitioned by `run_id`) | `spark/sql/gold/state_live.sql` (`jobs/gold_live.py`) |
+| `gold.county_live_final` | `s3a://gold/county_live_final` | `(run_id, election_year, county_fips)` | Per-run `replaceWhere` (partitioned by `run_id`) | `spark/sql/gold/county_live_final.sql` (`jobs/gold_live.py`) |
+| `gold.reconciliation_county` | `s3a://gold/reconciliation_county` | `(run_id, election_year, county_fips)` | Per-run `replaceWhere` (partitioned by `run_id`) | `spark/sql/gold/reconciliation_county.sql` (`jobs/gold_live.py`) |
+| `gold.reconciliation_state` | `s3a://gold/reconciliation_state` | `(run_id, election_year, state_po)` | Per-run `replaceWhere` (partitioned by `run_id`) | `spark/sql/gold/reconciliation_state.sql` (`jobs/gold_live.py`) |
+
+### Key Gold business rules
+
+1. **Official state totals (`state_history`)**:
+   - Sums `silver.history_county` (`votes_in_counties`) and `silver.history_noncounty` (`votes_outside_counties`, e.g. statewide write-ins, overseas ballots, Kansas City MO) so state totals match official totals.
+   - `margin_pct = round((dem_votes - rep_votes) / total_votes * 100, 4)` (`> 0` = Democratic lead); `swing_pts` and `flipped` compare each state against its previous presidential election via `LAG(...) OVER (PARTITION BY state_po ORDER BY election_year)`.
+2. **Analytical cube (`election_cube`)**:
+   - Pre-aggregates 12 levels in one pass via `GROUP BY election_year, ROLLUP(census_region, state_po), CUBE(size_band, income_band)`.
+   - Joins `gold.county_features` only when `is_county_equivalent = true` (so Alaska house districts `02001`–`02040` never collide with Census boroughs); elections `<= 2012` use the `2012` ACS vintage for demographic bands.
+3. **Anti double-counting rule (`state_live`)**:
+   - Live events carry cumulative counts. For each regular event-time grid step `snapshot_ts` (`:snapshot_seconds`, default 30 s) and each county, `ROW_NUMBER() OVER (PARTITION BY snapshot_ts, county_fips ORDER BY update_seq DESC, event_ts_parsed DESC) = 1` selects the single latest snapshot known at `snapshot_ts`, and only then sums counties into a state.
+   - State `pct_reporting` is populated **only** when every expected county (`total_votes > 0` in batch Silver) has reported with `expected_reliable = true`; otherwise `pct_reporting` is `NULL` (`counties_reporting_pct` provides county coverage progress at all times).
+4. **Lambda reconciliation (`reconciliation_county` & `reconciliation_state`)**:
+   - Compares batch 2020 county results (`silver.history_county`) against final live county results (`gold.county_live_final`) and simulator ground truth (`truth.csv`), assigning `status` (`MATCH`, `MISMATCH`, `MISSING_LIVE`, `MISSING_BATCH`) and an explicit `reason` (`exact`, `zero_vote_county_not_simulated`, `live_not_received_yet`, `live_not_final`, `batch_vs_simulator_rule_difference`, `not_in_simulation`, `not_in_batch_silver`, `no_truth_file`, `unexplained`).
+   - At state grain (`reconciliation_state`), compares county sums like-for-like and reports `batch_votes_outside_counties` separately so non-county ballots are explained rather than misreported as live errors.
+   - Written evidence report: `reports/reconciliation/<run_id>.md` (and `.json`) cross-checks injected simulator faults (`manifest.json`) against observed Bronze/Quarantine/Silver/DLQ counts.
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.
