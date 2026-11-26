@@ -47,6 +47,9 @@ Usage: bash scripts/lake.sh <command>
   up-silver-live   chunk 5 - start continuous Bronze -> Silver live job (:4041)
   silver-live-once chunk 5 - process live Bronze backlog once, then stop
   check5           every chunk-5 acceptance test (T08 end-to-end)
+  db-migrate       apply the idempotent SQL files added after the first start (postgres/init/3x-*.sql)
+  gx               chunk 6 - Great Expectations suites + HTML Data Docs (latest simulation run)
+  check6           every chunk-6 acceptance test (T09)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -117,6 +120,16 @@ case "$cmd" in
   up-silver-live)   dc up -d silver-live ;;
   silver-live-once) dc run --rm spark python jobs/silver_live.py --once ;;
   check5)           bash scripts/check_chunk5.sh ;;
+  # Chunk 6: Great Expectations validation reports
+  db-migrate)
+    set -a; source .env; set +a
+    for f in postgres/init/[3-9]*.sql; do
+      echo "applying $f"
+      dc exec -T postgres psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"         -f "/docker-entrypoint-initdb.d/$(basename "$f")"
+    done
+    ;;
+  gx)     dc run --rm spark python jobs/gx_validate.py "$@" ;;
+  check6) bash scripts/check_chunk6.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

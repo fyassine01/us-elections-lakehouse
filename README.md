@@ -70,3 +70,16 @@ bash scripts/lake.sh silver-batch    # Bronze -> Silver batch (history_county, c
 bash scripts/lake.sh up-silver-live  # continuous Bronze -> Silver live MERGE (Spark UI :4041)
 bash scripts/lake.sh check5          # chunk-5 acceptance test T08
 ```
+
+## Great Expectations Validation Reports (chunk 6)
+
+```bash
+bash scripts/lake.sh db-migrate      # apply postgres/init/30-gx-validations.sql to the running DB
+bash scripts/lake.sh gx              # 5 GX 0.18.21 suites -> HTML Data Docs + JSON + dw.gx_validations
+bash scripts/lake.sh check6          # chunk-6 acceptance test T09
+```
+
+Open `reports/gx/gx/uncommitted/data_docs/local_site/index.html` in a browser
+(Windows: `start reports/gx/gx/uncommitted/data_docs/local_site/index.html`).
+The quarantine suite is a **negative control**: it must fail, and every quarantined
+row must be caught by at least one expectation. Guide: `docs/chunks/CHUNK_06_great_expectations.md`.

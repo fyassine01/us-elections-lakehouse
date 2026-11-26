@@ -5,7 +5,8 @@ TARGETS := help env config build up status smoke unit check psql stop down reset
            data-medsl data-census data-synthetic profile data check2 \
            up-nifi nifi-setup nifi-test check3 \
            up-stream simulate simulate-swing inspect-live check4 \
-           test-rules bronze-batch silver-batch up-silver-live silver-live-once check5
+           test-rules bronze-batch silver-batch up-silver-live silver-live-once check5 \
+           db-migrate gx check6
 
 .PHONY: $(TARGETS) logs
 $(TARGETS):

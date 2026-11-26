@@ -190,6 +190,47 @@ Append-only (`delta.appendOnly = true`), partitioned by `_ingest_date`, every ra
    - Two-level deduplication by `event_id` (within micro-batch + anti-join/insert-only `MERGE`).
    - Latest cumulative snapshot per `(run_id, election_year, county_fips)` via `MERGE WHEN MATCHED AND s.update_seq > t.update_seq` — snapshots replace, never sum, and late out-of-order events are ignored and counted.
 
+
+## Q1. Great Expectations validation results (chunk 6)
+
+GX 0.18.21 validates **bounded** pandas batches (hard cap 200,000 rows in
+`lakehouse/gx_suites.py`); the Spark rules of chunk 5 remain the barrier on 100 % of the rows.
+
+| Suite | Dataset | Bound | Expectations | Expected outcome |
+|---|---|---|---|---|
+| `silver_history_county` | `silver.history_county` | already aggregated (18,917 rows) | 19 | success |
+| `silver_census_county` | `silver.census_county` | already aggregated (9,427 rows) | 12 | success |
+| `silver_live_current` | `silver.live_county_current` | one simulation run | 18 | success |
+| `silver_live_events_sample` | `silver.live_county_events` | `orderBy(rand(42)).limit(5000)` of one run | 18 | success |
+| `quarantine_negative_control` | `silver._quarantine/live_events` | one run, re-parsed from `raw_json` | 16 | **failure**, every row caught |
+
+Derived columns computed in pandas before validation (GX has no built-in for them):
+`sum_gap = total - dem - rep - other` (expected `{0}`), `fips_state` (first 2 digits of
+`county_fips`) == `state_fips` (reference FIPS of `state_po`), `control_gap_pct`
+(`|medsl_totalvotes - total_votes| / medsl_totalvotes * 100`, history only), `_row` (row id).
+
+**`dw.gx_validations`** (PostgreSQL, `postgres/init/30-gx-validations.sql`) — one row per suite and run, PK `(run_id, suite)`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `run_id` | text | One `gx_validate.py` execution (`gx-YYYYMMDDTHHMMSS`, UTC) |
+| `run_ts` | timestamptz | Insert time |
+| `suite`, `dataset` | text | Suite name and Silver dataset validated |
+| `live_run_id` | text | Simulation run validated (live suites only, NULL otherwise) |
+| `rows_validated` | bigint | Rows in the bounded batch |
+| `evaluated`, `successful` | int | Expectations evaluated / successful (`successful <= evaluated`) |
+| `success_percent` | double | 0–100 |
+| `success` | boolean | GX verdict |
+| `expected_success` | boolean | `FALSE` only for the negative control |
+| `outcome_ok` | boolean | Verdict as expected (negative control: also every row caught) |
+| `failed_expectations` | jsonb | Type, column, unexpected count, examples of each failed expectation |
+| `data_docs_path` | text | Host path of the HTML Data Docs |
+
+**`dw.v_gx_latest`** — latest row per suite (`DISTINCT ON (suite) … ORDER BY run_ts DESC`), readable by `dashboard_ro` (default privileges from `20-roles.sh`).
+
+Files: HTML `reports/gx/gx/uncommitted/data_docs/local_site/index.html`, JSON
+`reports/gx/summary/gx-<ts>.json` (git-ignored, rebuilt from code).
+
 ---
 
 ## S0. Synthetic fallback (only if a real source is unavailable)
