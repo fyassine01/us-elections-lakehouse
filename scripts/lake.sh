@@ -75,6 +75,12 @@ Usage: bash scripts/lake.sh <command>
   dashboard-test   chunk 10 - dashboard unit tests (no database needed)
   dashboard-smoke  chunk 10 - render every page against real warehouse (T16)
   check10          every chunk-10 acceptance test (T16 end-to-end)
+  up-monitoring         chunk 11 - Prometheus (:9090) + Grafana (:3000) + exporters
+  up-monitoring-system  chunk 11 - opt-in cAdvisor (container CPU/memory)
+  prom-check            chunk 11 - promtool: config, rules and rule unit tests
+  exporter-test         chunk 11 - unit tests of the lakehouse exporter
+  metrics               chunk 11 - print current lakehouse_* metrics
+  check11               every chunk-11 acceptance test (T17 end-to-end)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
   stop             stop containers, keep data
@@ -202,6 +208,24 @@ case "$cmd" in
   dashboard-test)  dc run --rm --no-deps dashboard python -m unittest discover -s tests -v ;;
   dashboard-smoke) dc exec -T dashboard python -m tests.smoke --require-data ;;
   check10)         bash scripts/check_chunk10.sh ;;
+  # Chunk 11: Prometheus & Grafana monitoring
+  up-monitoring)
+    dc --profile monitoring up -d --build prometheus grafana lakehouse-exporter kafka-exporter statsd-exporter
+    echo "Prometheus: http://localhost:9090   Grafana: http://localhost:${GRAFANA_HOST_PORT:-3001} (GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD in .env)"
+    ;;
+  up-monitoring-system) dc --profile monitoring-system up -d cadvisor ;;
+  prom-check)
+    dc --profile monitoring run --rm -T --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+    dc --profile monitoring run --rm -T --no-deps --entrypoint promtool prometheus test rules /etc/prometheus/tests/lakehouse_rules_test.yml
+    ;;
+  exporter-test)
+    dc --profile monitoring build lakehouse-exporter
+    dc --profile monitoring run --rm -T --no-deps lakehouse-exporter python -m unittest discover -s tests -v
+    ;;
+  metrics)
+    dc --profile monitoring exec -T lakehouse-exporter python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:9108/metrics').read().decode())" | grep '^lakehouse_'
+    ;;
+  check11) bash scripts/check_chunk11.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;

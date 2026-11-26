@@ -139,3 +139,17 @@ bash scripts/lake.sh check10          # chunk-10 acceptance test T16 end-to-end
 ```
 
 Guide: `docs/chunks/CHUNK_10_streamlit_dashboard.md`.
+
+## Monitoring with Prometheus & Grafana (chunk 11)
+
+```bash
+bash scripts/lake.sh env-update         # add GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD to .env
+python grafana/build_dashboard.py       # generate grafana/dashboards/lakehouse-overview.json (24 panels)
+bash scripts/lake.sh prom-check         # promtool config + alert rule unit tests
+bash scripts/lake.sh exporter-test      # 5 unit tests of lakehouse-exporter
+bash scripts/lake.sh up-monitoring      # start Prometheus (:9090), Grafana (:3001), and exporters
+bash scripts/lake.sh metrics            # inspect live lakehouse_* metrics
+bash scripts/lake.sh check11            # chunk-11 acceptance test T17 end-to-end
+```
+
+Guide: `docs/chunks/CHUNK_11_prometheus_grafana.md`.

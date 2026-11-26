@@ -8,3 +8,4 @@ boto3
 pandas
 pyarrow
 requests
+statsd

@@ -1,0 +1,91 @@
+# Unit tests of the alert rules, run with promtool (inside the Prometheus image):
+#   make prom-check
+rule_files:
+  - ../rules/lakehouse.yml
+
+evaluation_interval: 1m
+
+tests:
+  # An unexplained reconciliation gap fires after 1 minute, not before
+  - interval: 1m
+    input_series:
+      - series: 'lakehouse_reconciliation_unexplained_counties{run_id="r1"}'
+        values: "0 0 3 3 3"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ReconciliationUnexplained
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ReconciliationUnexplained
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              run_id: r1
+            exp_annotations:
+              summary: "Run r1 has 3 counties with an unexplained batch/live gap"
+
+  # Serving lag: Silver refreshed 20 min after the last publish -> alert after 5 min
+  - interval: 1m
+    input_series:
+      - series: 'lakehouse_dataset_last_success_timestamp_seconds{dataset="silver.live_county_current"}'
+        values: "2200x10"
+      - series: 'lakehouse_dataset_last_success_timestamp_seconds{dataset="dw.fact_state_live"}'
+        values: "1000x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ServingLagsBehindSilver
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ServingLagsBehindSilver
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "The dashboard data is more than 15 minutes behind Silver live"
+
+  # Quarantine rate: 2 % does not alert, 10 % does; 10 % of only 50 events does not
+  - interval: 1m
+    input_series:
+      - series: 'lakehouse_live_events_window{outcome="received"}'
+        values: "1000x10"
+      - series: 'lakehouse_live_events_window{outcome="quarantined"}'
+        values: "20 20 20 100 100 100 100 100 100 100 100"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LiveQuarantineRateHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: LiveQuarantineRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "More than 5 % of the live events were rejected in the last 15 minutes"
+  - interval: 1m
+    input_series:
+      - series: 'lakehouse_live_events_window{outcome="received"}'
+        values: "50x10"
+      - series: 'lakehouse_live_events_window{outcome="quarantined"}'
+        values: "5x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LiveQuarantineRateHigh
+        exp_alerts: []
+
+  # The streaming driver must be up; on-demand drivers never alert
+  - interval: 1m
+    input_series:
+      - series: 'up{job="spark-streaming", instance="stream-bronze:4040"}'
+        values: "1 1 0 0 0 0 0 0 0"
+      - series: 'up{job="spark-on-demand", instance="gold-live:4040"}'
+        values: "0x8"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: StreamingJobDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: spark-streaming
+              instance: stream-bronze:4040
+            exp_annotations:
+              summary: "Streaming driver stream-bronze:4040 is down: the speed layer is stopped"

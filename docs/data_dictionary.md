@@ -337,6 +337,23 @@ The dashboard (`http://localhost:8501`, service `dashboard`) connects **only** t
 
 ---
 
+## O1–O6. Observability & Prometheus metrics catalogue (chunk 11)
+
+Every scrape target in `prometheus/prometheus.yml` maps to a real Docker Compose service (`15 s` scrape interval, `15 d` retention). Grafana (`http://localhost:3000`) provisions the `Prometheus` data source (`uid: prometheus`, `http://prometheus:9090`) and the 24-panel `US Elections Lakehouse — overview` dashboard (`grafana/dashboards/lakehouse-overview.json`) from Git.
+
+| Exporter / Source | Scrape Job | Key Metrics Exposed |
+|---|---|---|
+| `lakehouse-exporter` (`exporter/lakehouse_exporter.py`, read-only `dashboard_ro` role) | `lakehouse` | `lakehouse_warehouse_up`, `lakehouse_dataset_age_seconds{dataset}`, `lakehouse_dataset_rows{dataset}`, `lakehouse_live_events_window{outcome}`, `lakehouse_dq_rows{dataset,outcome}`, `lakehouse_gx_outcome_ok{suite}`, `lakehouse_reconciliation_unexplained_counties{run_id}`, `lakehouse_current_run_info`, `lakehouse_live_votes_counted`, `lakehouse_model_scores` |
+| `kafka-exporter` (`v1.7.0`) | `kafka` | `kafka_topic_partition_current_offset{topic}` → message throughput (`rate(...[2m])`) and DLQ count |
+| `statsd-exporter` (`v0.26.1` + `statsd/mapping.yml`) | `airflow` | `airflow_dagrun_duration_seconds`, `airflow_task_finished_total{dag_id,task_id,state}`, `airflow_pool_open_slots{pool="spark"}`, `airflow_scheduler_heartbeat_total`, `airflow_dag_import_errors` |
+| MinIO built-in (`/minio/v2/metrics/cluster`) | `minio` | `minio_bucket_usage_total_bytes{bucket}` |
+| Spark `PrometheusServlet` (`spark/lakehouse/session.py`, `/metrics/prometheus`) | `spark-streaming`, `spark-on-demand` | `metrics_<app>_driver_spark_streaming_<query>_inputRate_total_Value`, `..._processingRate_total_Value`, JVM driver metrics |
+| NiFi (`PrometheusReportingTask`, `:9092`) / `cAdvisor` (`v0.49.1`, opt-in `monitoring-system`) | `nifi`, `cadvisor` | Optional flowfile throughput & container CPU/memory (`container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`) |
+
+- **Alert rules (`prometheus/rules/lakehouse.yml`, unit-tested by `prometheus/tests/lakehouse_rules_test.yml`)**: `MonitoringTargetDown`, `StreamingJobDown`, `WarehouseUnreachable`, `ServingLagsBehindSilver` (`> 900 s`), `ReconciliationUnexplained` (`> 0`), `GreatExpectationsSuiteProblem`, `LiveQuarantineRateHigh` (`> 5 %` with `>= 100` events), `AirflowDagRunFailed`.
+
+---
+
 ## S0. Synthetic fallback (only if a real source is unavailable)
 
 `bash scripts/lake.sh data-synthetic` writes MEDSL-like and ACS-like files to **`data/synthetic/`**, a separate folder that NiFi never reads. Every row carries `_source = synthetic`. The files deliberately reproduce the real problems (FIPS without the leading zero, 2020 vote modes with and without TOTAL, rows with no FIPS, one annotation code) so that the rules can be tested. If they're ever used, the report must say so.

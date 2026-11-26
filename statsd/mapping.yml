@@ -1,0 +1,48 @@
+# statsd-exporter mapping for Airflow 2.9 metrics (chunk 11).
+# Airflow sends StatsD over UDP ("airflow.<metric>"); these rules turn the
+# dotted names into Prometheus metrics with labels. Timers arrive in ms and
+# are exposed in SECONDS. Metrics that match no rule are still exported, with
+# dots replaced by underscores.
+defaults:
+  observer_type: summary
+  ttl: 0
+mappings:
+  # DAG run duration by outcome: airflow.dagrun.duration.success.batch_pipeline
+  - match: "airflow.dagrun.duration.*.*"
+    name: "airflow_dagrun_duration_seconds"
+    labels:
+      state: "$1"
+      dag_id: "$2"
+  # Time between the DAG run start and its first task being scheduled
+  - match: "airflow.dagrun.*.first_task_scheduling_delay"
+    name: "airflow_dagrun_first_task_scheduling_delay_seconds"
+    labels:
+      dag_id: "$1"
+  # Task outcomes: airflow.ti.finish.<dag>.<task>.<state>
+  - match: "airflow.ti.finish.*.*.*"
+    name: "airflow_task_finished_total"
+    labels:
+      dag_id: "$1"
+      task_id: "$2"
+      state: "$3"
+  # Same, for tasks inside a TaskGroup (the task id itself has a dot)
+  - match: "airflow.ti.finish.*.*.*.*"
+    name: "airflow_task_finished_total"
+    labels:
+      dag_id: "$1"
+      task_id: "$2.$3"
+      state: "$4"
+  # Pools (our "spark" pool has 1 slot)
+  - match: "airflow.pool.open_slots.*"
+    name: "airflow_pool_open_slots"
+    labels:
+      pool: "$1"
+  - match: "airflow.pool.running_slots.*"
+    name: "airflow_pool_running_slots"
+    labels:
+      pool: "$1"
+  # Liveness of the scheduler and the DAG parser
+  - match: "airflow.scheduler_heartbeat"
+    name: "airflow_scheduler_heartbeat_total"
+  - match: "airflow.dag_processing.import_errors"
+    name: "airflow_dag_import_errors"

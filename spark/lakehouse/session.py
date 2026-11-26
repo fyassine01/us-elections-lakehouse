@@ -41,6 +41,15 @@ def create_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
         # Catalyst constraint propagation in Spark 3.5 (SPARK-37099).
         .config("spark.sql.constraintPropagation.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
+        # --- Prometheus (chunk 11): driver metrics in Prometheus format on the Spark UI
+        #     port, http://<container>:4040/metrics/prometheus, plus the rates of every
+        #     streaming query. Metric names start with metrics_<app_name>_driver_...
+        .config("spark.metrics.namespace", app_name)
+        .config("spark.metrics.conf.*.sink.prometheusServlet.class",
+                "org.apache.spark.metrics.sink.PrometheusServlet")
+        .config("spark.metrics.conf.*.sink.prometheusServlet.path", "/metrics/prometheus")
+        .config("spark.ui.prometheus.enabled", "true")
+        .config("spark.sql.streaming.metricsEnabled", "true")
         # Delta: refuse VACUUM with a retention shorter than 7 days (default,
         # stated explicitly so time travel used for audit can't be destroyed).
         .config("spark.databricks.delta.retentionDurationCheck.enabled", "true")

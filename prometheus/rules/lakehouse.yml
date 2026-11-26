@@ -1,0 +1,82 @@
+# Alert rules of the lakehouse (chunk 11). There is no Alertmanager in this
+# project: alerts are visible in Prometheus (http://localhost:9090/alerts) and
+# in the Grafana dashboard. Tested by prometheus/tests/lakehouse_rules_test.yml.
+groups:
+  - name: availability
+    rules:
+      - alert: MonitoringTargetDown
+        expr: up{job=~"lakehouse|kafka|minio|airflow"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.job }} ({{ $labels.instance }})"
+
+      - alert: StreamingJobDown
+        expr: up{job="spark-streaming"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Streaming driver {{ $labels.instance }} is down: the speed layer is stopped"
+
+      - alert: WarehouseUnreachable
+        expr: lakehouse_warehouse_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The exporter cannot query PostgreSQL"
+
+  - name: data
+    rules:
+      # The warehouse lags behind Silver live by more than 15 minutes
+      # (Airflow refresh_serving every 10 min, or publish-live every 20 s).
+      - alert: ServingLagsBehindSilver
+        expr: |
+          lakehouse_dataset_last_success_timestamp_seconds{dataset="silver.live_county_current"}
+            - ignoring(dataset)
+          lakehouse_dataset_last_success_timestamp_seconds{dataset="dw.fact_state_live"}
+            > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The dashboard data is more than 15 minutes behind Silver live"
+
+      - alert: ReconciliationUnexplained
+        expr: lakehouse_reconciliation_unexplained_counties > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Run {{ $labels.run_id }} has {{ $value }} counties with an unexplained batch/live gap"
+
+      - alert: GreatExpectationsSuiteProblem
+        expr: lakehouse_gx_outcome_ok == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GX suite {{ $labels.suite }} did not have its expected outcome"
+
+      # More than 5 % of the live events of the last 15 min rejected (needs 100+ events)
+      - alert: LiveQuarantineRateHigh
+        expr: |
+          lakehouse_live_events_window{outcome="quarantined"}
+            / ignoring(outcome) lakehouse_live_events_window{outcome="received"} > 0.05
+          and ignoring(outcome) lakehouse_live_events_window{outcome="received"} >= 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5 % of the live events were rejected in the last 15 minutes"
+
+  - name: orchestration
+    rules:
+      - alert: AirflowDagRunFailed
+        expr: increase(airflow_dagrun_duration_seconds_count{state="failed"}[1h]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "A run of DAG {{ $labels.dag_id }} failed in the last hour"
