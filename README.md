@@ -24,9 +24,9 @@ Docker Compose.
 
 | | |
 |---|---|
-| **Data** ([`data/`](data/README.md)) | MEDSL county returns 2000–2020 (94,151 rows), Census ACS 2012/2016/2020 (~3,220 counties each), and a simulated 2020 election night in 7 swing states (2,350 events with injected duplicates, late, corrupted and malformed ones) |
+| **Data** ([`data/`](data/README.md)) | MEDSL county returns 2000–2020 (94,151 rows), Census ACS 2012/2016/2020 (~3,220 counties each), a simulated 2020 election night in 7 swing states (2,350 events with injected duplicates, late, corrupted and malformed ones), and a large companion dataset: the 2024 results per precinct (400 MB, 2.29 million rows, 201,762 precincts) |
 | **Results** ([`results/`](results/README.md)) | 18/18 acceptance tests · 513/513 counties reconciled to the vote (31,065,426 = 31,065,426) · ROC-AUC 0.913 on 2020 · governance checks G1–G8 passed |
-| **Report** | [`docs/Rapport_Technique_US_Elections_Lakehouse.pdf`](docs/Rapport_Technique_US_Elections_Lakehouse.pdf) (French, 19 pages) |
+| **Report** | [`docs/Rapport_Technique_US_Elections_Lakehouse.pdf`](docs/Rapport_Technique_US_Elections_Lakehouse.pdf) (French, 20 pages) |
 
 ## Architecture
 
@@ -135,7 +135,7 @@ make reset-dangerous         # delete containers AND volumes: all lake, warehous
 ```text
 us-elections-lakehouse/
 ├── README.md  docker-compose.yml  Makefile  .env.example
-├── data/          the DATA: MEDSL + Census source files, a simulated election night  → data/README.md
+├── data/          the DATA: MEDSL + Census sources, a simulated election night, 2024 precincts (400 MB)  → data/README.md
 ├── results/       the RESULTS: 18/18 tests, reconciliation, quality, ML, governance  → results/README.md
 ├── docs/          technical report (PDF), architecture diagram, screenshots, catalogue, lineage, GDPR
 ├── presentation/  slides of the defence

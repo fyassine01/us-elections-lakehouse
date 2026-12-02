@@ -3,12 +3,10 @@
 *.pem
 *.key
 
-# Data: the raw source files are versioned (public: MEDSL CC0 1.0, Census public domain,
-# ~11 MB) with their provenance manifest; everything derived from them is not.
+# Data: data/raw/* stays ignored, so a new download is never committed by accident
+# (checked by scripts/check_chunk2.sh). The published source files were added once with
+# "git add -f" and remain tracked: MEDSL CC0 1.0, Census public domain, ~11 MB.
 data/raw/*
-!data/raw/medsl/
-!data/raw/census/
-!data/README.md
 data/processed/*
 data/export/*
 data/nifi_failed/*

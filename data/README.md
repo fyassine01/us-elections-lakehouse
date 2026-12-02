@@ -8,11 +8,15 @@ data/
 │   ├── _manifest.json            provenance: URL, date, size, SHA-256 / MD5, licence of each file
 │   ├── medsl/countypres_2000-2024.csv
 │   └── census/acs5_{2012,2016,2020}_county.json
-└── sample/
-    └── election_night_2020/      one run of the SPEED layer (simulated election night)
-        ├── events.jsonl          every event sent to NiFi, in order, anomalies included
-        ├── truth.csv             expected final count per county (reconciliation target)
-        └── manifest.json         run parameters and counts of injected anomalies
+├── sample/
+│   └── election_night_2020/      one run of the SPEED layer (simulated election night)
+│       ├── events.jsonl          every event sent to NiFi, in order, anomalies included
+│       ├── truth.csv             expected final count per county (reconciliation target)
+│       └── manifest.json         run parameters and counts of injected anomalies
+└── external/
+    └── medsl_precinct_2024/      large companion dataset: 2024 results per precinct
+        ├── medsl_2024_precinct_president.zip   400 MB CSV, 2,291,376 rows, 201,762 precincts
+        └── README.md             provenance, SHA-256, full profile
 ```
 
 The other folders (`processed/`, `export/`, `synthetic/`, `nifi_failed/`) are filled by the
@@ -46,7 +50,15 @@ The project uses the elections 2000–2020 (72,617 rows); 2024 is kept in the fi
 (total population, median household income, population 25+, bachelor's, master's,
 professional and doctorate degrees, state and county FIPS)
 
-## 2. Simulated election night (speed layer)
+## 2. Companion dataset: 2024 results per precinct
+
+[`external/medsl_precinct_2024/`](external/medsl_precinct_2024/README.md) holds the MEDSL 2024
+presidential returns at the finest published grain, the precinct: **399.5 MB, 2,291,376 rows,
+201,762 precincts in 3,143 counties** (zipped to 13.5 MB to fit GitHub's file limit). It was
+collected and profiled for the next step of the project (precinct grain and 2024); the current
+pipeline does not read it.
+
+## 3. Simulated election night (speed layer)
 
 `producer/` replays the real 2020 result county by county in 7 swing states (AZ, GA, MI,
 NC, NV, PA, WI: 513 counties) as cumulative snapshots, and injects errors on purpose. The
@@ -66,7 +78,7 @@ One line of `events.jsonl` (`body` is what is POSTed to NiFi):
 Every event carries `is_simulated = true`: this is a reproducible simulation, not an
 official live feed.
 
-## 3. Re-create or check the data
+## 4. Re-create or check the data
 
 ```bash
 bash scripts/lake.sh data             # verify (MD5 / SHA-256) or download, then profile the sources

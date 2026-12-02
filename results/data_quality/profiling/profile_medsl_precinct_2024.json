@@ -1,0 +1,77 @@
+{
+ "zip_bytes": 13502055,
+ "zip_sha256": "914c7539d4bf263992a04d90c23aea534422679c1dc2741721ebad13f9767598",
+ "csv_bytes": 399528254,
+ "rows": 2291376,
+ "columns": 24,
+ "column_names": [
+  "precinct",
+  "office",
+  "party_detailed",
+  "party_simplified",
+  "mode",
+  "votes",
+  "county_name",
+  "county_fips",
+  "jurisdiction_name",
+  "jurisdiction_fips",
+  "candidate",
+  "district",
+  "dataverse",
+  "year",
+  "stage",
+  "state",
+  "special",
+  "writein",
+  "state_po",
+  "state_fips",
+  "state_cen",
+  "state_ic",
+  "date",
+  "magnitude"
+ ],
+ "states": 51,
+ "counties": 3143,
+ "precincts": 201762,
+ "candidates": 426,
+ "offices": [
+  "US PRESIDENT"
+ ],
+ "years": [
+  "2024"
+ ],
+ "modes_top": [
+  [
+   "TOTAL",
+   1422328
+  ],
+  [
+   "ELECTION DAY",
+   210667
+  ],
+  [
+   "ABSENTEE",
+   155353
+  ],
+  [
+   "EARLY VOTING",
+   146345
+  ],
+  [
+   "PROVISIONAL",
+   118858
+  ],
+  [
+   "2ND ABSENTEE",
+   66572
+  ],
+  [
+   "EARLY",
+   28751
+  ],
+  [
+   "MAIL-IN",
+   24784
+  ]
+ ]
+}

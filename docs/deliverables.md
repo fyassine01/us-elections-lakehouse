@@ -21,7 +21,7 @@ Never versioned (see `.gitignore`): `.env`, data derived at run time, `reports/`
 ## 2. Technical report
 
 [`Rapport_Technique_US_Elections_Lakehouse.pdf`](Rapport_Technique_US_Elections_Lakehouse.pdf)
-(French, 19 pages): problem, architecture and its justification, technical choices, ML
+(French, 20 pages): problem, architecture and its justification, technical choices, ML
 results, governance and GDPR, limits.
 
 ## 3. Presentation
