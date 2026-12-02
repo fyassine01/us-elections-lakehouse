@@ -20,6 +20,13 @@ Docker Compose.
 > Model outputs are **experimental**, not forecasts. Only public aggregated data
 > (county, state) is processed: no personal data (see `docs/gdpr_security.md`).
 
+## Architecture
+
+![Global architecture: Lambda + Medallion lakehouse](docs/architecture.png)
+
+<details>
+<summary>Text version of the data flow</summary>
+
 ```text
  BATCH   MEDSL CSV, Census API --> NiFi --> MinIO landing --> Spark batch --+
                                                                             |
@@ -31,6 +38,8 @@ Docker Compose.
          Gold --> PostgreSQL warehouse --> Streamlit dashboard <------------+
          Airflow orchestrates batch and scheduled jobs; Prometheus + Grafana monitor
 ```
+
+</details>
 
 ## Requirements
 
