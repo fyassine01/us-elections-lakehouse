@@ -9,6 +9,27 @@ from lib.db import DataUnavailable, query
 
 WAITING = "Waiting for data"
 
+# Every Plotly chart: the mouse wheel scrolls the PAGE (it used to zoom the maps
+# until they were tiny), no Plotly logo in the toolbar.
+PLOT_CONFIG = {"scrollZoom": False, "displaylogo": False}
+
+
+def show(fig) -> None:
+    """st.plotly_chart with the dashboard's shared configuration."""
+    fig.update_layout(dragmode=False)
+    st.plotly_chart(fig, use_container_width=True, config=PLOT_CONFIG)
+
+
+def tidy(df: pd.DataFrame, rename: dict | None = None) -> pd.DataFrame:
+    """Readable column names for a table shown to people: explicit names first,
+    then 'abs_diff_votes' -> 'Abs diff votes'. Text NULLs become '—', not 'None'."""
+    rename = rename or {}
+    out = df.rename(columns={c: rename.get(c, c.replace("_", " ").capitalize()) for c in df.columns})
+    for col in out.columns:
+        if out[col].dtype == object:
+            out[col] = out[col].where(out[col].notna(), "—")
+    return out
+
 
 def simulated_banner() -> None:
     """The guide requires the page to say, explicitly, that the stream is simulated."""

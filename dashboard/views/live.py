@@ -8,7 +8,7 @@ from lib import queries
 from lib.db import REFRESH_SECONDS
 from lib.indicators import (DEM, PARTY_COLORS, REP, electoral_votes_leading, fmt_age, fmt_int,
                             fmt_pct_reporting, live_kpis, margin_label, state_table)
-from lib.ui import current_run, safe_query, waiting
+from lib.ui import current_run, safe_query, show, waiting
 
 st.title("Election night: live count")
 
@@ -38,7 +38,7 @@ def live_panel() -> None:
     st.caption(f"Run **{RUN_ID}** · election {YEAR} · latest snapshot {k.snapshot_ts:%Y-%m-%d %H:%M:%S} UTC · "
                f"this panel refreshes every {REFRESH_SECONDS} s")
 
-    c = st.columns(6)
+    c = st.columns(3) + st.columns(3)      # two rows of three: no value cut with "..."
     c[0].metric("States with data", f"{k.states_with_data} / {k.states_in_run}")
     c[1].metric("Votes counted", fmt_int(k.votes_counted))
     c[2].metric("Reporting rate", fmt_pct_reporting(k.pct_reporting, k.pct_reporting is not None),
@@ -65,7 +65,7 @@ def live_panel() -> None:
             labels={"margin": "D − R (pts)", "margin_text": "Margin", "total_counted": "Votes counted"},
         )
         fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=420)
-        st.plotly_chart(fig, use_container_width=True)
+        show(fig)
     with right:
         timeline = safe_query(queries.LIVE_NATIONAL_TIMELINE, "the national timeline could not be read",
                               run_id=RUN_ID)
@@ -77,7 +77,7 @@ def live_panel() -> None:
                             line=dict(color=PARTY_COLORS[REP]))
             fig.update_layout(title="Votes counted over the night (all states of the run)",
                               height=420, margin=dict(l=0, r=0, t=40, b=0), legend=dict(orientation="h"))
-            st.plotly_chart(fig, use_container_width=True)
+            show(fig)
 
     st.subheader("Results by state")
     st.dataframe(
@@ -102,8 +102,8 @@ def live_panel() -> None:
         fig = go.Figure()
         fig.add_scatter(x=detail["snapshot_ts"], y=detail["margin_pct"], name="Margin D − R (pts)")
         fig.add_hline(y=0, line_dash="dot", line_color="grey")
-        fig.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        fig.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0), yaxis_title="Margin D − R (pts)")
+        show(fig)
         last = detail.iloc[-1]
         st.write(f"Reporting rate now: **{fmt_pct_reporting(last['pct_reporting'], last['expected_reliable'])}** · "
                  f"counties reporting {int(last['counties_reporting'])}/"

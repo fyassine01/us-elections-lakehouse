@@ -12,6 +12,14 @@ cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
 
 dc() { docker compose "$@"; }
+py() {
+  if python3 -c "import sys" >/dev/null 2>&1; then
+    python3 "$@"
+  else
+    python "$@"
+  fi
+}
+HOST_ROOT="$(pwd -W 2>/dev/null || pwd)"
 
 usage() {
   cat <<'EOF'
@@ -20,7 +28,8 @@ Usage: bash scripts/lake.sh <command>
   env              create .env with random local secrets (once)
   config           T01 - validate docker-compose.yml
   build            build the Spark 3.5.1 + Delta 3.2.0 image
-  up               start PostgreSQL, MinIO, Kafka + bucket/topic bootstrap
+  up / up-core     start PostgreSQL, MinIO, Kafka + bucket/topic bootstrap
+  up-all           start ALL 19 services with live Docker Compose status tree
   status           show containers and health
   smoke            Spark/Delta/MinIO/Kafka/JDBC smoke test
   unit             pure-Python unit tests (no services needed)
@@ -75,16 +84,25 @@ Usage: bash scripts/lake.sh <command>
   dashboard-test   chunk 10 - dashboard unit tests (no database needed)
   dashboard-smoke  chunk 10 - render every page against real warehouse (T16)
   check10          every chunk-10 acceptance test (T16 end-to-end)
-  up-monitoring         chunk 11 - Prometheus (:9090) + Grafana (:3000) + exporters
+  up-monitoring         chunk 11 - Prometheus (:9090) + Grafana (:3001) + exporters
   up-monitoring-system  chunk 11 - opt-in cAdvisor (container CPU/memory)
   prom-check            chunk 11 - promtool: config, rules and rule unit tests
   exporter-test         chunk 11 - unit tests of the lakehouse exporter
   metrics               chunk 11 - print current lakehouse_* metrics
   check11               every chunk-11 acceptance test (T17 end-to-end)
+  catalog               chunk 12 - data catalogue + lineage from docs/catalog.yml and real tables (--strict)
+  catalog-test          chunk 12 - unit tests of catalogue and lineage (no MinIO needed)
+  governance            chunk 12 - security/GDPR checks G1-G8
+  purge-run             chunk 12 - governed delete of one simulation run (--run-id <id> [--dry-run] [--include-bronze])
+  acceptance            chunk 12 - final campaign T01-T18 on the running platform ([--run-id <id>])
+  run-all               chunk 12 - build everything end to end (--list | --from STEP | --only STEP)
+  demo                  guided live demo for the jury, ~25 min (--auto | --from STEP | --with-batch)
+  check12               chunk 12 - acceptance test T18 (catalogue tests, catalogue check, governance, purge dry-run)
   psql             open psql on the warehouse
   logs [service]   follow logs (all services, or one)
-  stop             stop containers, keep data
-  down             remove containers, keep volumes (data)
+  start            restart containers stopped by "stop"
+  stop             stop every container of every profile, keep data
+  down             remove containers of every profile, keep volumes (data)
   reset-dangerous  DELETE all containers AND volumes (all lake/DB data)
 EOF
 }
@@ -94,24 +112,27 @@ cmd="${1:-help}"
 
 case "$cmd" in
   env)    bash scripts/generate_env.sh ;;
-  config) dc config --quiet && echo "docker-compose.yml is valid" ;;
+  config) dc --profile '*' config --quiet && echo "docker-compose.yml is valid" ;;
   build)  dc build spark ;;
-  up)
+  up-all)
+    bash scripts/start_platform.sh
+    ;;
+  up|up-core)
     dc up -d --wait postgres minio kafka
     # One-shot bootstrap containers: run in the foreground, fail if they fail.
     dc up --no-log-prefix --abort-on-container-failure minio-init kafka-init
     dc ps
     ;;
   status) dc ps -a ;;
-  smoke)  dc run --rm spark python jobs/smoke_test.py ;;
-  unit)   dc run --rm --no-deps spark python -m pytest -q tests ;;
+  smoke)  dc run --rm -T spark python jobs/smoke_test.py ;;
+  unit)   dc run --rm -T --no-deps -v "$HOST_ROOT/docs:/docs:ro" -v "$HOST_ROOT/postgres:/postgres:ro" spark python -m pytest -q tests ;;
   check)  bash scripts/check_chunk1.sh ;;
   # Chunk 2: everything runs in the pinned Spark image (Python 3.11 + pandas),
   # --no-deps: no need to start MinIO, Kafka or PostgreSQL for this.
-  data-medsl)     dc run --rm --no-deps spark python /scripts/download_medsl.py "$@" ;;
-  data-census)    dc run --rm --no-deps spark python /scripts/fetch_census.py "$@" ;;
-  data-synthetic) dc run --rm --no-deps spark python /scripts/generate_synthetic.py "$@" ;;
-  profile)        dc run --rm --no-deps spark python /scripts/profile_sources.py "$@" ;;
+  data-medsl)     dc run --rm -T --no-deps spark python /scripts/download_medsl.py "$@" ;;
+  data-census)    dc run --rm -T --no-deps spark python /scripts/fetch_census.py "$@" ;;
+  data-synthetic) dc run --rm -T --no-deps spark python /scripts/generate_synthetic.py "$@" ;;
+  profile)        dc run --rm -T --no-deps spark python /scripts/profile_sources.py "$@" ;;
   data)
     bash "$0" data-medsl
     bash "$0" data-census
@@ -123,59 +144,53 @@ case "$cmd" in
     dc --profile ingestion up -d nifi
     echo "UI: https://localhost:8443/nifi  (user/password: NIFI_USERNAME / NIFI_PASSWORD in .env)"
     ;;
-  nifi-setup)
-    if python3 -c "import sys" >/dev/null 2>&1; then
-      python3 scripts/setup_nifi_flows.py "$@"
-    else
-      python scripts/setup_nifi_flows.py "$@"
-    fi
-    ;;
-  nifi-test) bash scripts/send_test_events.sh ;;
-  check3)    bash scripts/check_chunk3.sh ;;
+  nifi-setup) py scripts/setup_nifi_flows.py "$@" ;;
+  nifi-test)  bash scripts/send_test_events.sh ;;
+  check3)     bash scripts/check_chunk3.sh ;;
   # Chunk 4: election-night simulator & Kafka -> Bronze Structured Streaming
   up-stream)      dc up -d stream-bronze ;;
-  simulate)       dc run --rm producer --duration-minutes 15 "$@" ;;
-  simulate-swing) dc run --rm producer --states AZ GA MI NV NC PA WI --duration-minutes 5 --run-id swing2020 "$@" ;;
-  inspect-live)   dc run --rm spark python jobs/inspect_bronze_live.py "$@" ;;
+  simulate)       dc run --rm -T producer --duration-minutes 15 "$@" ;;
+  simulate-swing) dc run --rm -T producer --states AZ GA MI NV NC PA WI --duration-minutes 5 --run-id swing2020 "$@" ;;
+  inspect-live)   dc run --rm -T spark python jobs/inspect_bronze_live.py "$@" ;;
   check4)         bash scripts/check_chunk4.sh ;;
   # Chunk 5: Bronze batch + Silver quality, deduplication, quarantine & MERGE
-  test-rules)       dc run --rm --no-deps spark python -m unittest discover -s tests -v ;;
+  test-rules)       dc run --rm -T --no-deps -v "$HOST_ROOT/docs:/docs:ro" -v "$HOST_ROOT/postgres:/postgres:ro" spark python -m unittest discover -s tests -v ;;
   bronze-batch)
-    dc run --rm spark python jobs/bronze_history.py
-    dc run --rm spark python jobs/bronze_census.py
+    dc run --rm -T spark python jobs/bronze_history.py
+    dc run --rm -T spark python jobs/bronze_census.py
     ;;
   silver-batch)
-    dc run --rm spark python jobs/silver_history.py
-    dc run --rm spark python jobs/silver_census.py
+    dc run --rm -T spark python jobs/silver_history.py
+    dc run --rm -T spark python jobs/silver_census.py
     ;;
   up-silver-live)   dc up -d silver-live ;;
-  silver-live-once) dc run --rm spark python jobs/silver_live.py --once ;;
+  silver-live-once) dc run --rm -T spark python jobs/silver_live.py --once ;;
   check5)           bash scripts/check_chunk5.sh ;;
   # Chunk 6: Great Expectations validation reports
   db-migrate)
     set -a; source .env; set +a
     for f in postgres/init/[3-9]*.sql; do
       echo "applying $f"
-      dc exec -T postgres psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"         -f "/docker-entrypoint-initdb.d/$(basename "$f")"
+      dc exec -T postgres psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "/docker-entrypoint-initdb.d/$(basename "$f")"
     done
     ;;
-  gx)     dc run --rm spark python jobs/gx_validate.py "$@" ;;
+  gx)     dc run --rm -T spark python jobs/gx_validate.py "$@" ;;
   check6) bash scripts/check_chunk6.sh ;;
   # Chunk 7: Gold layer, Spark SQL cube & Lambda reconciliation
-  gold-batch)   dc run --rm spark python jobs/gold_batch.py "$@" ;;
-  gold-live)    dc run --rm spark python jobs/gold_live.py "$@" ;;
+  gold-batch)   dc run --rm -T spark python jobs/gold_batch.py "$@" ;;
+  gold-live)    dc run --rm -T spark python jobs/gold_live.py "$@" ;;
   up-gold-live) dc --profile live up -d gold-live ;;
-  gold-sql)     dc run --rm spark python jobs/gold_sql.py "$@" ;;
-  inspect-gold) dc run --rm spark python jobs/inspect_gold.py "$@" ;;
+  gold-sql)     dc run --rm -T spark python jobs/gold_sql.py "$@" ;;
+  inspect-gold) dc run --rm -T spark python jobs/inspect_gold.py "$@" ;;
   check7)       bash scripts/check_chunk7.sh ;;
   # Chunk 8: Spark MLlib + MLflow tracking & model registry
   up-mlflow)
     dc up -d --build mlflow
     echo "MLflow UI: http://localhost:5000"
     ;;
-  train)        dc run --rm spark python jobs/train_flip_model.py "$@" ;;
-  predict-live) dc run --rm spark python jobs/predict_live.py "$@" ;;
-  inspect-ml)   dc run --rm spark python jobs/inspect_ml.py "$@" ;;
+  train)        dc run --rm -T spark python jobs/train_flip_model.py "$@" ;;
+  predict-live) dc run --rm -T spark python jobs/predict_live.py "$@" ;;
+  inspect-ml)   dc run --rm -T spark python jobs/inspect_ml.py "$@" ;;
   check8)       bash scripts/check_chunk8.sh ;;
   # Chunk 9: Airflow orchestration & PostgreSQL serving warehouse
   env-update)   bash scripts/env_update.sh ;;
@@ -192,9 +207,9 @@ case "$cmd" in
     dc --profile orchestration exec airflow-scheduler airflow dags unpause refresh_serving
     dc --profile orchestration exec airflow-scheduler airflow dags trigger refresh_serving
     ;;
-  publish-dw)   dc run --rm spark python jobs/publish_dw.py "$@" ;;
-  maintain)     dc run --rm spark python jobs/maintain_delta.py --retention-hours 168 "$@" ;;
-  inspect-dw)   dc run --rm spark python jobs/inspect_dw.py "$@" ;;
+  publish-dw)   dc run --rm -T spark python jobs/publish_dw.py "$@" ;;
+  maintain)     dc run --rm -T spark python jobs/maintain_delta.py --retention-hours 168 "$@" ;;
+  inspect-dw)   dc run --rm -T dw-inspector "$@" ;;
   check9)       bash scripts/check_chunk9.sh ;;
   # Chunk 10: Streamlit decision dashboard & live publishing service
   up-dashboard)
@@ -205,7 +220,7 @@ case "$cmd" in
     dc up -d silver-live
     dc --profile live up -d gold-live publish-live
     ;;
-  dashboard-test)  dc run --rm --no-deps dashboard python -m unittest discover -s tests -v ;;
+  dashboard-test)  dc run --rm -T --no-deps dashboard python -m unittest discover -s tests -v ;;
   dashboard-smoke) dc exec -T dashboard python -m tests.smoke --require-data ;;
   check10)         bash scripts/check_chunk10.sh ;;
   # Chunk 11: Prometheus & Grafana monitoring
@@ -226,12 +241,39 @@ case "$cmd" in
     dc --profile monitoring exec -T lakehouse-exporter python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:9108/metrics').read().decode())" | grep '^lakehouse_'
     ;;
   check11) bash scripts/check_chunk11.sh ;;
+  # Chunk 12: Governance, GDPR, catalogue, lineage, purge & T01-T18 campaign
+  catalog)
+    CATALOG_FLAGS=()
+    for arg in "$@"; do
+      if [[ "$arg" == "--strict" ]]; then
+        CATALOG_FLAGS+=(--check --strict)
+      else
+        CATALOG_FLAGS+=("$arg")
+      fi
+    done
+    dc run --rm -T -v "$HOST_ROOT/docs:/docs" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+      spark python jobs/build_catalog.py "${CATALOG_FLAGS[@]}"
+    ;;
+  catalog-test)
+    dc run --rm -T --no-deps -v "$HOST_ROOT/docs:/docs:ro" -v "$HOST_ROOT/postgres:/postgres:ro" \
+      spark python -m unittest tests.test_catalog -v
+    ;;
+  governance) py scripts/check_governance.py ;;
+  purge-run)  bash scripts/purge_run.sh "$@" ;;
+  acceptance) bash scripts/acceptance.sh "$@" ;;
+  run-all)    bash scripts/run_all.sh "$@" ;;
+  demo)       bash scripts/demo.sh "$@" ;;
+  check12)    bash scripts/check_chunk12.sh ;;
   psql)
     set -a; source .env; set +a
     dc exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ;;
   logs)   dc logs -f --tail=100 "$@" ;;
-  stop)   dc stop ;;
-  down)   dc down ;;
+  start)
+    ids=$(docker ps -aq --filter label=com.docker.compose.project=us-elections-lakehouse --filter status=exited | tr -d '\r')
+    if [[ -n "$ids" ]]; then docker start $ids >/dev/null && dc --profile '*' ps; else echo "nothing to start"; fi
+    ;;
+  stop)   dc --profile '*' stop ;;
+  down)   dc --profile '*' down ;;
   reset-dangerous)
     read -r -p "This deletes ALL PostgreSQL, MinIO and Kafka data. Type 'yes': " answer
     [[ "$answer" == "yes" ]] || { echo "Aborted."; exit 1; }

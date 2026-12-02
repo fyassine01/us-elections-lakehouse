@@ -143,6 +143,9 @@ def main() -> int:
 
     stream = (spark.readStream.format("delta")
                    .option("maxFilesPerTrigger", 200)
+                   # chunk 12: a governed purge of test data (purge_run.py) DELETEs rows in
+                   # Bronze; the stream ignores such commits instead of stopping on them
+                   .option("skipChangeCommits", "true")
                    .load(SOURCE)
                    .writeStream.queryName("silver_live")
                    .foreachBatch(process_batch)

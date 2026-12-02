@@ -29,8 +29,6 @@ x-spark-common: &spark-common
     POSTGRES_DB: ${POSTGRES_DB:-elections_dw}
     POSTGRES_USER: ${POSTGRES_USER:?run scripts/generate_env.sh first}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/generate_env.sh first}
-    DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard_ro}
-    DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?run scripts/generate_env.sh first}
     SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
     SPARK_SHUFFLE_PARTITIONS: ${SPARK_SHUFFLE_PARTITIONS:-4}
     MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
@@ -261,6 +259,19 @@ services:
     <<: *spark-common
     profiles: ["tools"]
     command: ["python", "jobs/smoke_test.py"]
+
+  # Warehouse checks T15 as the READ-ONLY dashboard role (chunk 9). Only this tool
+  # container gets that role's password: the other Spark containers never see it
+  # (least privilege, test T04g).   docker compose run --rm dw-inspector --require-live
+  dw-inspector:
+    <<: *spark-common
+    profiles: ["tools"]
+    entrypoint: ["python", "jobs/inspect_dw.py"]
+    command: []
+    environment:
+      <<: *spark-env
+      DASHBOARD_DB_USER: ${DASHBOARD_DB_USER:-dashboard_ro}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?run scripts/generate_env.sh first}
 
   # Speed layer: Kafka -> Bronze Delta, always on, independent of Airflow.
   #   docker compose up -d stream-bronze     |  docker compose logs -f stream-bronze
@@ -565,9 +576,19 @@ services:
     privileged: true
     devices:
       - /dev/kmsg
+    # Docker 29 uses the containerd image store: cAdvisor's Docker reader cannot
+    # find container layers there ("failed to identify the read-write layer ID")
+    # and drops every container. Read them through containerd instead (Docker
+    # keeps its containers in the "moby" namespace); the Docker reader is disabled.
+    command:
+      - --docker=unix:///var/run/no-docker.sock
+      - --containerd=/run/containerd/containerd.sock
+      - --containerd-namespace=moby
+      - --housekeeping_interval=10s
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
+      - /run/containerd:/run/containerd:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro

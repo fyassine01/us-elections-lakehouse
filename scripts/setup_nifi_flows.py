@@ -203,6 +203,44 @@ def resolve_properties(descriptors: dict, desired: dict[str, str | None], dynami
     return resolved
 
 
+def ensure_prometheus_reporting_task(client: NiFiClient, port: str = "9092") -> str:
+    """NiFi metrics for Prometheus (chunk 11): PrometheusReportingTask on nifi:9092.
+
+    Idempotent: reuses the task if it exists, (re)applies the port and JVM metrics,
+    and makes sure it is RUNNING. Port 9092 is only reachable on the Docker network.
+    """
+    wanted = "PrometheusReportingTask"
+    tasks = client.get("/flow/reporting-tasks")["reportingTasks"]
+    task = next((t for t in tasks if t["component"]["type"].endswith("." + wanted)), None)
+    if task is None:
+        types = client.get("/flow/reporting-task-types")["reportingTaskTypes"]
+        ttype = next((t for t in types if t["type"].endswith("." + wanted)), None)
+        if ttype is None:
+            raise RuntimeError("NiFi has no PrometheusReportingTask (nifi-prometheus-nar missing)")
+        task = client.post("/controller/reporting-tasks", {
+            "revision": {"version": 0},
+            "component": {"type": ttype["type"], "bundle": ttype["bundle"], "name": "Prometheus metrics (nifi:9092)"},
+        })
+        print(f"  created reporting task {wanted}")
+    task_id = task["id"]
+
+    current = client.get(f"/reporting-tasks/{task_id}")
+    if current["component"]["state"] == "RUNNING":
+        print(f"  reporting task {wanted} already RUNNING on port {port}")
+        return task_id
+    props = resolve_properties(current["component"]["descriptors"], {
+        "Prometheus Metrics Endpoint Port": port,
+        "Send JVM metrics": "true",
+    })
+    current = client.put(f"/reporting-tasks/{task_id}", {
+        "revision": current["revision"],
+        "component": {"id": task_id, "properties": props, "schedulingPeriod": "15 sec"},
+    })
+    client.put(f"/reporting-tasks/{task_id}/run-status", {"revision": current["revision"], "state": "RUNNING"})
+    print(f"  reporting task {wanted} RUNNING: metrics on nifi:{port}/metrics")
+    return task_id
+
+
 def wait_update_request(client: NiFiClient, path: str, timeout_s: int = 60) -> None:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -776,6 +814,8 @@ def main() -> int:
                         choices=["BATCH_FILES", "CENSUS_API", "LIVE_TO_KAFKA"],
                         help="process groups to manage (default: all three)")
     parser.add_argument("--export-only", action="store_true", help="only export existing flows to nifi/flows/")
+    parser.add_argument("--metrics-only", action="store_true",
+                        help="only create/start the Prometheus reporting task (nifi:9092, chunk 11)")
     parser.add_argument("--nifi-url", default="https://localhost:8443/nifi-api")
     args = parser.parse_args()
 
@@ -799,6 +839,10 @@ def main() -> int:
 
     if args.export_only:
         export_flows(client, root_id, secrets_to_guard)
+        return 0
+
+    ensure_prometheus_reporting_task(client)      # chunk 11: Prometheus target nifi:9092
+    if args.metrics_only:
         return 0
 
     ctx_id = ensure_parameter_context(client, env)

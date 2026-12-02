@@ -51,7 +51,8 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--train-years", type=int, nargs="+", default=[2008, 2012, 2016])
     p.add_argument("--test-year", type=int, default=2020)
-    p.add_argument("--threshold", type=float, default=0.5, help="p(flip) at or above = predicted flip")
+    p.add_argument("--threshold", type=float, default=None,
+                   help="p(flip) at or above = predicted flip (default: tuned on the validation folds)")
     args = p.parse_args()
     if args.test_year <= max(args.train_years):
         p.error("the test year must come AFTER every training year (no training on the future)")
@@ -91,7 +92,7 @@ def main() -> int:
                          "warning": "demo of an MLlib pipeline on ~200 rows; not an electoral forecast"})
         mlflow.log_params({
             "train_years": ",".join(map(str, sorted(args.train_years))), "test_year": args.test_year,
-            "split": "by election year (no random split)", "threshold": args.threshold,
+            "split": "by election year (no random split)",
             "features": ",".join(ml.NUMERIC_FEATURES + ml.CATEGORICAL_FEATURES),
             "n_features": len(ml.NUMERIC_FEATURES) + len(ml.CATEGORICAL_FEATURES),
             "dataset_path": table_path(GOLD, "ml_features"), "dataset_delta_version": features_version,
@@ -106,16 +107,19 @@ def main() -> int:
 
         # ---- 2. time-ordered validation of every candidate
         folds = ml.rolling_folds(args.train_years)
-        scores = {}
+        scores, val_pairs = {}, {}
         for cand in ml.CANDIDATES:
             with mlflow.start_run(run_name=cand.name, nested=True):
                 mlflow.log_params({"family": cand.family, **cand.params})
-                fold_auc = []
+                fold_auc, val_pairs[cand.name] = [], []
                 for fit_years, val_year in folds:
                     fit = train.filter(F.col("election_year").isin(fit_years))
                     val = train.filter(F.col("election_year") == val_year)
                     model = ml.build_pipeline(cand).fit(ml.add_class_weights(fit))
-                    m = ml.evaluate(ml.with_probability(model.transform(val), args.threshold))
+                    val_pred = ml.with_probability(model.transform(val), 0.5)
+                    m = ml.evaluate(val_pred)
+                    val_pairs[cand.name] += [(float(r["flip_probability"]), int(r[ml.LABEL]))
+                                             for r in val_pred.select("flip_probability", ml.LABEL).collect()]
                     mlflow.log_metrics(metrics_for_mlflow(f"val{val_year}", m))
                     if "auc" in m:
                         fold_auc.append(m["auc"])
@@ -129,10 +133,23 @@ def main() -> int:
         mlflow.log_params({"chosen_candidate": best.name, "chosen_family": best.family,
                            **{f"model_{k}": v for k, v in best.params.items()}})
 
+        # Decision threshold: tuned on the validation folds of the chosen model (training
+        # years only, never the test year), unless --threshold forces one. predict_live.py
+        # reads the "threshold" param of this run, so live scoring uses the same value.
+        if args.threshold is None:
+            threshold, tuning = ml.tune_threshold(val_pairs[best.name])
+        else:
+            threshold, tuning = args.threshold, {"method": "fixed (--threshold)"}
+        mlflow.log_params({"threshold": threshold, "threshold_method": tuning["method"]})
+        mlflow.log_metrics({f"val_threshold_{k}": float(v) for k, v in tuning.items()
+                            if isinstance(v, (int, float)) and v == v})
+        print(f"[ml] decision threshold {threshold:.3f} ({tuning['method']}: "
+              f"{ {k: v for k, v in tuning.items() if k != 'method'} })", flush=True)
+
         # ---- 3. refit on all training years, evaluate once on the test year
         model = ml.build_pipeline(best).fit(ml.add_class_weights(train))
-        train_pred = ml.with_probability(model.transform(train), args.threshold)
-        test_pred = ml.with_probability(model.transform(test), args.threshold)
+        train_pred = ml.with_probability(model.transform(train), threshold)
+        test_pred = ml.with_probability(model.transform(test), threshold)
         m_train, m_test = ml.evaluate(train_pred), ml.evaluate(test_pred)
         base = ml.baselines(test_pred)
         mlflow.log_metrics({**metrics_for_mlflow("train", m_train), **metrics_for_mlflow("test", m_test),
@@ -140,7 +157,7 @@ def main() -> int:
         importances = ml.feature_importances(model, test_pred)
 
         # ---- 4. artifacts + registry
-        scored = (ml.with_probability(model.transform(usable), args.threshold)
+        scored = (ml.with_probability(model.transform(usable), threshold)
                     .withColumn("split", F.when(F.col("election_year").isin(args.train_years), "train")
                                           .when(F.col("election_year") == args.test_year, "test")
                                           .otherwise("not_used"))
@@ -177,7 +194,8 @@ def main() -> int:
         report = REPORTS / f"{run_name}.md"
         REPORTS.mkdir(parents=True, exist_ok=True)
         report.write_text(model_card(run_name, parent.info.run_id, version, args, per_year, scores,
-                                     best, m_train, m_test, base, importances, test_rows), encoding="utf-8")
+                                     best, m_train, m_test, base, importances, test_rows, threshold, tuning),
+                          encoding="utf-8")
         mlflow.log_artifact(str(report), artifact_path="reports")
 
     print(f"\n[ml] chosen {best.name} | test {args.test_year}: AUC={m_test.get('auc', float('nan')):.3f} "
@@ -189,7 +207,7 @@ def main() -> int:
 
 
 def model_card(run_name, run_id, version, args, per_year, scores, best, m_train, m_test, base,
-               importances, test_rows) -> str:
+               importances, test_rows, threshold, tuning) -> str:
     def f(v):
         return f"{v:.3f}" if isinstance(v, float) else str(v)
     lines = [
@@ -205,7 +223,8 @@ def model_card(run_name, run_id, version, args, per_year, scores, best, m_train,
         "- Candidates compared by time-ordered validation inside the training years: "
         + ", ".join(f"{k} AUC={f(v)}" for k, v in scores.items()) + f". Chosen: **{best.name}**.",
         "- Balanced class weights computed on the training rows only.",
-        f"- Decision threshold {args.threshold}.", "",
+        f"- Decision threshold {threshold:.3f} ({tuning['method']}; validation F1 "
+        f"{tuning.get('f1', float('nan')):.3f}). The test year never influences it.", "",
         "## Results", "",
         "| set | rows | flips | AUC | F1 (flip) | precision (flip) | recall (flip) | accuracy |",
         "|---|---|---|---|---|---|---|---|",

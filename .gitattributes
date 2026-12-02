@@ -20,3 +20,10 @@ Dockerfile  text eol=lf
 *.jar       binary
 *.png       binary
 *.parquet   binary
+
+# Raw source files are stored byte for byte: their SHA-256 / MD5 are checked
+# against data/raw/_manifest.json and Dataverse (the MEDSL CSV has CRLF endings).
+data/raw/medsl/**   binary
+data/raw/census/**  binary
+*.pdf       binary
+*.pptx      binary

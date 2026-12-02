@@ -30,7 +30,7 @@ wait_healthy dashboard 30
 echo "   http://localhost:8501"
 
 echo "4) The warehouse has something to show (chunk 9 checks, read-only role)"
-docker compose run --rm -T spark python jobs/inspect_dw.py --require-live
+docker compose run --rm -T dw-inspector --require-live
 
 echo "5) T16: every page rendered headless against the real warehouse"
 docker compose exec -T dashboard python -m tests.smoke --require-data

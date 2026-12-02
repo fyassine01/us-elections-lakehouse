@@ -27,7 +27,7 @@ from lakehouse.dq import update_freshness
 from lakehouse.gold import (check_run_id, latest_live_run, read_run, register_gold, register_reference,
                             register_silver, register_truth, replace_run, table_version)
 from lakehouse.recon_report import fault_evidence, write_report
-from lakehouse.session import create_spark
+from lakehouse.session import MAX_CONSECUTIVE_FAILURES, create_spark, jvm_is_gone
 from lakehouse.sql import run_sql
 
 
@@ -98,16 +98,30 @@ def main() -> int:
     stop = {"requested": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(requested=True))
     signal.signal(signal.SIGINT, lambda *_: stop.update(requested=True))
-    last_seen = None
+    last_seen, failures, tag = None, 0, "gold-live"
     while not stop["requested"]:
         try:
-            version = table_version(spark, SILVER, "live_county_current")
+            # Watch BOTH Silver tables. silver_live commits live_county_current BEFORE
+            # live_county_events (see silver_live.py); watching only "current" let a rebuild
+            # start between the two commits, read the events without the newest update and
+            # then never rebuild (seen on run video-20261129T163117: Nevada short by 3,536 votes).
+            current_v = table_version(spark, SILVER, "live_county_current")
+            events_v = table_version(spark, SILVER, "live_county_events")
+            version = None if current_v is None else (current_v, events_v)
             run_id = args.run_id or latest_live_run(spark)
             if version is not None and run_id and (version, run_id) != last_seen:
                 build(spark, check_run_id(run_id), args.snapshot_seconds, args.data_dir)
                 last_seen = (version, run_id)
-        except Exception as exc:  # noqa: BLE001 - keep serving; the next round retries
-            print(f"[gold-live] round failed: {exc}", flush=True)
+            failures = 0
+        except Exception as exc:  # noqa: BLE001 - a transient error: the next round retries
+            failures += 1
+            print(f"[{tag}] round failed ({failures}/{MAX_CONSECUTIVE_FAILURES}): {exc}", flush=True)
+            if jvm_is_gone(exc) or failures >= MAX_CONSECUTIVE_FAILURES:
+                # The Spark JVM is dead (OOM kill, crash): retrying cannot work. Exit non-zero
+                # so Docker ("restart: unless-stopped") restarts the service with a fresh JVM.
+                print(f"[{tag}] Spark is not usable any more: exiting so Docker restarts the service",
+                      flush=True)
+                return 1
         for _ in range(args.watch):
             if stop["requested"]:
                 break

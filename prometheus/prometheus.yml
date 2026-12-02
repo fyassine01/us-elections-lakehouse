@@ -35,6 +35,14 @@ scrape_configs:
     static_configs:
       - targets: ["minio:9000"]
 
+  # Per-bucket usage (minio_bucket_usage_total_bytes) is NOT in the cluster
+  # endpoint of this MinIO release: it has its own endpoint (Grafana "MinIO bucket size").
+  - job_name: minio-buckets
+    metrics_path: /minio/v2/metrics/bucket
+    scrape_interval: 60s            # bucket usage is recomputed by MinIO's scanner, not per second
+    static_configs:
+      - targets: ["minio:9000"]
+
   # Spark drivers of the ALWAYS-ON streaming services (PrometheusServlet, chunk 11)
   - job_name: spark-streaming
     metrics_path: /metrics/prometheus

@@ -4,7 +4,7 @@ import streamlit as st
 
 from lib import queries
 from lib.indicators import SIGNAL_TEXT, margin_label, risk_band
-from lib.ui import current_run, safe_query, waiting
+from lib.ui import current_run, safe_query, show, tidy, waiting
 
 st.title("Swing states and the flip model")
 st.info(
@@ -30,8 +30,9 @@ else:
         c[0].metric("States scored", len(scores))
         c[1].metric("Flip predicted", int(scores["predicted_flip"].fillna(0).sum()))
         c[2].metric("Other party leading now", int((scores["live_signal"] == "other party leading").sum()))
-        c[3].metric("Model", f"{top['model_name']} v{top['model_version']}",
-                    help=f"MLflow run {top['mlflow_run_id']} · decision threshold {top['threshold']}")
+        c[3].metric("Model version", f"v{top['model_version']}",
+                    help=f"{top['model_name']} · MLflow run {top['mlflow_run_id']} · "
+                         f"decision threshold {float(top['threshold']):.2f}")
 
         view = scores.sort_values("flip_probability", ascending=False)
         st.dataframe(
@@ -59,9 +60,9 @@ else:
                     "live_signal": "Live signal"},
         )
         fig.add_hline(y=0, line_dash="dot", line_color="grey")
-        fig.update_traces(textposition="top center")
+        fig.update_traces(textposition="middle right")
         fig.update_layout(height=420, margin=dict(l=0, r=0, t=10, b=0))
-        st.plotly_chart(fig, use_container_width=True)
+        show(fig)
         st.caption(f"Scored at {top['scored_at']} UTC (latest snapshot scored: {scores['snapshot_ts'].max()}).")
 
 st.subheader("How the model did on the held-out election")
@@ -86,8 +87,16 @@ elif history is not None:
         c[3].metric("Missed", fn)
         st.caption("Only a handful of states flip per election, so one state more or less changes every rate "
                    "a lot. Read these numbers as a demonstration of the pipeline, not as a forecast.")
+        st.caption(f"The decision threshold (see the Model version tooltip above) is chosen on the validation "
+                   f"years to maximise F1, never on {year}: flips are rare, so 0.5 would almost never predict one.")
         shown = t.sort_values("flip_probability", ascending=False).head(15)
-        st.dataframe(shown[["state_name", "flip_probability", "predicted_flip", "actual_flipped"]],
-                     hide_index=True, use_container_width=True,
-                     column_config={"flip_probability": st.column_config.ProgressColumn(
-                         "Flip probability", min_value=0.0, max_value=1.0, format="%.2f")})
+        yes_no = {1: "Yes", 0: "No"}
+        st.dataframe(
+            tidy(shown[["state_name", "flip_probability", "predicted_flip", "actual_flipped"]].assign(
+                predicted_flip=shown["predicted_flip"].map(yes_no),
+                actual_flipped=shown["actual_flipped"].map(yes_no)),
+                {"state_name": "State", "flip_probability": "Flip probability",
+                 "predicted_flip": "Predicted flip", "actual_flipped": "Actually flipped"}),
+            hide_index=True, use_container_width=True,
+            column_config={"Flip probability": st.column_config.ProgressColumn(
+                min_value=0.0, max_value=1.0, format="%.2f")})

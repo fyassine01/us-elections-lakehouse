@@ -369,9 +369,9 @@
             "resourceDefinition": {
               "cardinality": "SINGLE",
               "resourceTypes": [
+                "URL",
                 "TEXT",
-                "FILE",
-                "URL"
+                "FILE"
               ]
             }
           },

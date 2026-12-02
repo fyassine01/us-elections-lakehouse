@@ -90,6 +90,32 @@ def rolling_folds(train_years: list[int]) -> list[tuple[list[int], int]]:
     return [(years[:i], years[i]) for i in range(1, len(years))]
 
 
+def tune_threshold(pairs: list[tuple[float, int]], default: float = 0.5) -> tuple[float, dict]:
+    """Decision threshold that maximises F1(flip) on VALIDATION predictions.
+
+    pairs = (p(flip), true label) collected on the rolling validation folds, i.e.
+    on the training years only: the test year never influences the threshold.
+    Flips are rare (~5 of 51 states), so the 0.5 default of a balanced problem
+    can end up predicting no flip at all. Ties keep the HIGHER threshold (fewer
+    false alarms). No positive in the validation years -> `default`.
+    """
+    positives = sum(1 for _, y in pairs if y == 1)
+    if not pairs or positives == 0:
+        return default, {"method": "default (no flip in the validation years)", "f1": float("nan")}
+    candidates = sorted({round(p, 4) for p, _ in pairs} | {round(0.05 * i, 2) for i in range(1, 20)})
+    best_t, best = default, (-1.0, 0, 0, 0)
+    for t in candidates:
+        tp = sum(1 for p, y in pairs if p >= t and y == 1)
+        fp = sum(1 for p, y in pairs if p >= t and y == 0)
+        fn = positives - tp
+        f1 = 2 * tp / (2 * tp + fp + fn) if tp else 0.0
+        if f1 >= best[0]:               # ">=" + ascending order: a tie keeps the higher threshold
+            best_t, best = t, (f1, tp, fp, fn)
+    f1, tp, fp, fn = best
+    return float(best_t), {"method": "max F1 on validation folds", "f1": f1, "tp": tp, "fp": fp, "fn": fn,
+                           "validation_rows": len(pairs), "validation_flips": positives}
+
+
 def with_probability(pred: DataFrame, threshold: float) -> DataFrame:
     """p(flip) as a plain double, and the decision at the chosen threshold."""
     return (pred.withColumn("flip_probability", vector_to_array("probability").getItem(1))

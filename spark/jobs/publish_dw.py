@@ -41,7 +41,7 @@ from pyspark.sql import functions as F
 from lakehouse.config import GOLD, SETTINGS, table_path
 from lakehouse.dq import update_freshness
 from lakehouse.gold import check_run_id, is_delta, table_version
-from lakehouse.session import create_spark
+from lakehouse.session import MAX_CONSECUTIVE_FAILURES, create_spark, jvm_is_gone
 
 
 @dataclass
@@ -233,7 +233,7 @@ def watch(spark: SparkSession, seconds: int, run_id: str | None) -> int:
     stop = {"requested": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(requested=True))
     signal.signal(signal.SIGINT, lambda *_: stop.update(requested=True))
-    last_seen = None
+    last_seen, failures, tag = None, 0, "publish"
     while not stop["requested"]:
         try:
             seen = (table_version(spark, GOLD, "state_live"), table_version(spark, GOLD, "state_predictions"))
@@ -241,8 +241,16 @@ def watch(spark: SparkSession, seconds: int, run_id: str | None) -> int:
                 with publish_lock():
                     publish_live(spark, run_id)
                 last_seen = seen
-        except Exception as exc:  # noqa: BLE001 - keep serving; the next round retries
-            print(f"[publish] round failed: {exc}", flush=True)
+            failures = 0
+        except Exception as exc:  # noqa: BLE001 - a transient error: the next round retries
+            failures += 1
+            print(f"[{tag}] round failed ({failures}/{MAX_CONSECUTIVE_FAILURES}): {exc}", flush=True)
+            if jvm_is_gone(exc) or failures >= MAX_CONSECUTIVE_FAILURES:
+                # The Spark JVM is dead (OOM kill, crash): retrying cannot work. Exit non-zero
+                # so Docker ("restart: unless-stopped") restarts the service with a fresh JVM.
+                print(f"[{tag}] Spark is not usable any more: exiting so Docker restarts the service",
+                      flush=True)
+                return 1
         for _ in range(seconds):
             if stop["requested"]:
                 break

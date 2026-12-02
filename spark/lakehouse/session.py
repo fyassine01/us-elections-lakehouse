@@ -62,6 +62,21 @@ def create_spark(app_name: str, extra_conf: dict | None = None) -> SparkSession:
     return spark
 
 
+MAX_CONSECUTIVE_FAILURES = 3
+
+_JVM_GONE = ("Answer from Java side is empty", "Connection refused", "does not exist in the JVM",
+             "Error while sending or receiving", "SparkContext was shut down",
+             "Cannot call methods on a stopped SparkContext")
+
+
+def jvm_is_gone(exc: BaseException) -> bool:
+    """True when the Spark JVM behind this Python process has died (OOM kill, crash):
+    every later call fails the same way, so a long-running service must EXIT and let
+    Docker restart it ("restart: unless-stopped") instead of retrying forever."""
+    text = f"{type(exc).__name__}: {exc}"
+    return isinstance(exc, ConnectionRefusedError) or any(marker in text for marker in _JVM_GONE)
+
+
 def create_local_spark(app_name: str = "unit-tests") -> SparkSession:
     """Delta-enabled local session with NO MinIO/Kafka, for unit tests only."""
     spark = (

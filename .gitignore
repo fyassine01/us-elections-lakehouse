@@ -3,8 +3,12 @@
 *.pem
 *.key
 
-# Data (never version raw/processed data, only the download scripts)
+# Data: the raw source files are versioned (public: MEDSL CC0 1.0, Census public domain,
+# ~11 MB) with their provenance manifest; everything derived from them is not.
 data/raw/*
+!data/raw/medsl/
+!data/raw/census/
+!data/README.md
 data/processed/*
 data/export/*
 data/nifi_failed/*
@@ -32,3 +36,13 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# Node (slide generator)
+node_modules/
+*.tmp.pptx
+
+# Working files kept locally, not part of the public repository
+docs/chunks/
+docs/report/
+docs/presentation/
+video/

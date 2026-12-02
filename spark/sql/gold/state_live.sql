@@ -25,7 +25,11 @@ WITH ev AS (
 bounds AS (
   SELECT election_year,
          timestamp_seconds(FLOOR(unix_timestamp(MIN(event_ts_parsed)) / :snapshot_seconds) * :snapshot_seconds) AS t0,
-         timestamp_seconds(CEIL(unix_timestamp(MAX(event_ts_parsed))  / :snapshot_seconds) * :snapshot_seconds) AS t1
+         -- unix_millis, not unix_timestamp: unix_timestamp() truncates to the second, so a last
+         -- event at hh:mm:30.469 gave a grid ending at hh:mm:30.000 and was left out of the
+         -- final snapshot (found on run video-20261129T163117: NV short by one county update)
+         timestamp_seconds(CEIL(unix_millis(MAX(event_ts_parsed)) / (1000.0 * :snapshot_seconds))
+                           * :snapshot_seconds) AS t1
   FROM ev
   GROUP BY election_year
 ),

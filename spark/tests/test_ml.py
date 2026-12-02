@@ -76,5 +76,28 @@ class TestProtocol(Base):
             self.assertIn("f1_flip", ml.evaluate(pred))
 
 
+class TestThreshold(unittest.TestCase):
+    """Decision threshold tuned on validation predictions (pure Python, no Spark)."""
+
+    def test_rare_flips_get_a_threshold_below_one_half(self):
+        # the 2 flips score 0.40 and 0.35, every stable state 0.20 or less:
+        # 0.5 would predict no flip at all, the tuned threshold catches both.
+        pairs = [(0.40, 1), (0.35, 1)] + [(0.20, 0)] * 3 + [(0.05, 0)] * 20
+        t, info = ml.tune_threshold(pairs)
+        self.assertLessEqual(t, 0.35)
+        self.assertGreater(t, 0.20)
+        self.assertEqual((info["tp"], info["fp"], info["fn"]), (2, 0, 0))
+        self.assertEqual(info["f1"], 1.0)
+
+    def test_tie_keeps_the_higher_threshold(self):
+        t, _ = ml.tune_threshold([(0.9, 1), (0.1, 0)])
+        self.assertEqual(t, 0.9)          # 0.15 ... 0.9 all give F1 = 1: keep the strictest
+
+    def test_no_flip_in_validation_falls_back_to_default(self):
+        t, info = ml.tune_threshold([(0.3, 0), (0.6, 0)], default=0.5)
+        self.assertEqual(t, 0.5)
+        self.assertIn("default", info["method"])
+
+
 if __name__ == "__main__":
     unittest.main()

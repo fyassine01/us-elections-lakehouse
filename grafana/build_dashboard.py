@@ -78,8 +78,12 @@ panel("stat", "Targets scraped by Prometheus", [target("up", "{{job}} {{instance
       0, 1, 24, 5, mappings=UPDOWN, th=thresholds("red", 1, "green"), options=STAT("value_and_name"),
       description="up=1: Prometheus reached the target. spark-on-demand and nifi are DOWN when those "
                   "services are stopped or not configured; that is expected.")
+panel("stat", "Alerts firing", [target('count(ALERTS{alertstate="firing"}) or vector(0)', instant=True)],
+      0, 6, 4, 5, th=thresholds("green", 1, "red"), options=STAT(),
+      description="Number of Prometheus alerts firing now (8 rules in prometheus/rules/lakehouse.yml). 0 = all good.")
 panel("table", "Firing alerts", [target('ALERTS{alertstate="firing"}', "{{alertname}}", instant=True)],
-      0, 6, 24, 5, options={"showHeader": True},
+      4, 6, 20, 5, options={"showHeader": True},
+      extra_defaults={"noValue": "No alert firing: all good"},
       description="Prometheus alert rules (prometheus/rules/lakehouse.yml). Empty = nothing firing.")
 
 # ---------------------------------------------------------------- business + freshness
@@ -100,8 +104,10 @@ panel("bargauge", "Age of each dataset", [target("lakehouse_dataset_age_seconds"
       description="Seconds since the last successful refresh (dw.pipeline_freshness). Batch tables are "
                   "refreshed by the batch DAG, so hours or days are normal for them.")
 panel("timeseries", "Warehouse lag behind Silver live",
-      [target('lakehouse_dataset_last_success_timestamp_seconds{dataset="silver.live_county_current"} '
-              '- ignoring(dataset) lakehouse_dataset_last_success_timestamp_seconds{dataset="dw.fact_state_live"}',
+      # clamp at 0: when the warehouse was republished AFTER the last Silver change it is up to
+      # date (lag 0), not "-2 days" behind
+      [target('clamp_min(lakehouse_dataset_last_success_timestamp_seconds{dataset="silver.live_county_current"} '
+              '- ignoring(dataset) lakehouse_dataset_last_success_timestamp_seconds{dataset="dw.fact_state_live"}, 0)',
               "lag")],
       12, 16, 12, 10, unit="s", th=thresholds("green", 900, "red"), options=TS,
       extra_defaults={"custom": {"drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never",
@@ -126,11 +132,11 @@ panel("timeseries", "Live events in Silver (last 15 min window)",
 panel("stat", "Quarantine rate (15 min)",
       [target('lakehouse_live_events_window{outcome="quarantined"} / ignoring(outcome) '
               'lakehouse_live_events_window{outcome="received"}', instant=True)],
-      12, 35, 6, 4, unit="percentunit", th=thresholds("green", 0.02, "orange", 0.05, "red"), options=STAT())
+      12, 35, 6, 4, unit="percentunit", th=thresholds("green", 0.02, "orange", 0.05, "red"), options=STAT(), extra_defaults={"noValue": "no live event in 15 min"}, description="Share of the live events of the last 15 minutes. Empty between simulations (0 events: no rate).")
 panel("stat", "Duplicate rate (15 min)",
       [target('lakehouse_live_events_window{outcome="duplicate"} / ignoring(outcome) '
               'lakehouse_live_events_window{outcome="received"}', instant=True)],
-      18, 35, 6, 4, unit="percentunit", th=thresholds("green", 0.05, "orange"), options=STAT())
+      18, 35, 6, 4, unit="percentunit", th=thresholds("green", 0.05, "orange"), options=STAT(), extra_defaults={"noValue": "no live event in 15 min"}, description="Share of the live events of the last 15 minutes. Empty between simulations (0 events: no rate).")
 panel("stat", "Messages in the DLQ topic (total)",
       [target('sum(kafka_topic_partition_current_offset{topic="election_results_dlq"})', instant=True)],
       12, 39, 12, 4, th=thresholds("green", 1, "orange"), options=STAT(),
@@ -163,13 +169,24 @@ panel("stat", "DAG import errors", [target("airflow_dag_import_errors", instant=
 # ---------------------------------------------------------------- storage + system
 row("Storage and containers", 58)
 panel("bargauge", "MinIO bucket size", [target("minio_bucket_usage_total_bytes", "{{bucket}}", instant=True)],
-      0, 59, 8, 8, unit="bytes", options=BARGAUGE)
-panel("timeseries", "Container CPU (cores) — needs cAdvisor",
-      [target('sum by (name) (rate(container_cpu_usage_seconds_total{name=~"us-elections-.+"}[2m]))', "{{name}}")],
-      8, 59, 8, 8, options=TS, description="Only with make up-monitoring-system (cAdvisor, opt-in).")
-panel("timeseries", "Container memory — needs cAdvisor",
-      [target('max by (name) (container_memory_working_set_bytes{name=~"us-elections-.+"})', "{{name}}")],
-      16, 59, 8, 8, unit="bytes", options=TS, description="Only with make up-monitoring-system.")
+      0, 59, 8, 8, unit="bytes", options=BARGAUGE,
+      extra_defaults={"noValue": "Waiting for MinIO bucket metrics (job minio-buckets)"},
+      description="minio_bucket_usage_total_bytes from /minio/v2/metrics/bucket, updated by MinIO's scanner.")
+CADVISOR_OFF = "cAdvisor not started (optional): bash scripts/lake.sh up-monitoring-system"
+# cAdvisor reads containers through containerd (Docker 29), which gives the image but
+# not the Compose name: group by image, shortened ("docker.io/library/elections-spark:3.5.1" -> "elections-spark").
+SHORT_IMAGE = ('label_replace({expr}, "image", "$1", "image", '
+               '"(?:[^/]+\\\\.[^/]+/)?(?:library/)?(?:[^/]+/)?([^:/]+)(?::.*)?")')
+panel("timeseries", "Container CPU by image (cores) — cAdvisor",
+      [target("sum by (image) (" + SHORT_IMAGE.format(
+          expr='rate(container_cpu_usage_seconds_total{image!="", id=~"/docker/.+"}[2m])') + ")", "{{image}}")],
+      8, 59, 8, 8, options=TS, extra_defaults={"noValue": CADVISOR_OFF},
+      description="Optional cAdvisor (make up-monitoring-system). elections-spark = every Spark job together.")
+panel("timeseries", "Container memory by image — cAdvisor",
+      [target("sum by (image) (" + SHORT_IMAGE.format(
+          expr='container_memory_working_set_bytes{image!="", id=~"/docker/.+"}') + ")", "{{image}}")],
+      16, 59, 8, 8, unit="bytes", options=TS, extra_defaults={"noValue": CADVISOR_OFF},
+      description="Optional cAdvisor (make up-monitoring-system). elections-spark = every Spark job together.")
 
 dashboard = {
     "uid": "lakehouse-overview",

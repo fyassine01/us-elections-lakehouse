@@ -1,155 +1,155 @@
 # US Elections Lakehouse
 
-**Author:** Yassine FARAH
+**Authors:** Yassine FARAH & Yassine AMARA · **Supervisor:** Pr. Lamia KARIM
+ENSA Berrechid — Université Hassan 1er · 2026/2027 · fictitious client company: **VoxMetrics Analytics**
 
-Big Data decision platform for US presidential results (county and state level):
-**Lambda architecture + Medallion lakehouse (Bronze / Silver / Gold)** on Docker Compose.
+Big Data decision platform for US presidential results at county and state level:
+**Lambda architecture + Medallion lakehouse (Bronze / Silver / Gold)**, fully local on
+Docker Compose.
 
-- **Batch path:** MEDSL county results CSV (2000-2020) + US Census ACS API → NiFi → Spark batch → Delta Lake
-- **Speed path:** Python simulator → HTTP → NiFi → Kafka → Spark Structured Streaming → Delta Lake
-- **Serving:** Spark SQL Gold tables → PostgreSQL warehouse → Streamlit; Spark MLlib + MLflow; Airflow orchestration; Prometheus + Grafana
+- **Batch layer:** MEDSL county returns 2000–2020 + US Census ACS API → NiFi → MinIO →
+  Spark → Delta Lake (Bronze → Silver → Gold) → Spark SQL, Spark MLlib + MLflow
+- **Speed layer:** election-night simulator → HTTP → NiFi → Kafka → Spark Structured
+  Streaming → Delta Lake (Bronze → Silver → Gold live)
+- **Reconciliation:** the live results of a run are compared with the batch truth, county
+  by county, and every gap is explained
+- **Serving:** PostgreSQL warehouse (star schema) → Streamlit dashboard; Airflow
+  orchestration; Prometheus + Grafana monitoring; documented catalogue, lineage and GDPR
 
-> The live stream is a **reproducible simulation**, not an official live results feed.
-> Only public, aggregated (county/state) data is processed: no personal data.
+> The live stream is a **reproducible simulation** of 2020, not an official live feed.
+> Model outputs are **experimental**, not forecasts. Only public aggregated data
+> (county, state) is processed: no personal data (see `docs/gdpr_security.md`).
 
-## Quick start (chunk 1: foundation)
-
-Run these in **Git Bash** (Windows), WSL, Linux or macOS. `make <target>` works too where `make` is installed.
-
-```bash
-bash scripts/lake.sh env      # create .env with random local secrets (never commit it)
-bash scripts/lake.sh config   # T01 validate docker-compose.yml
-bash scripts/lake.sh build    # build the Spark 3.5.1 + Delta 3.2.0 image (~10 min the first time)
-bash scripts/lake.sh up       # PostgreSQL + MinIO + Kafka, buckets and topics
-bash scripts/lake.sh check    # all chunk-1 acceptance tests
+```text
+ BATCH   MEDSL CSV, Census API --> NiFi --> MinIO landing --> Spark batch --+
+                                                                            |
+ SPEED   Simulator --> NiFi --> Kafka --> Spark Structured Streaming ------+
+                                                                            v
+         Delta Lake on MinIO:  Bronze (raw) --> Silver (validated + quarantine) --> Gold
+                                                                            |
+         Gold --> Spark SQL, MLlib/MLflow, batch-vs-live reconciliation     |
+         Gold --> PostgreSQL warehouse --> Streamlit dashboard <------------+
+         Airflow orchestrates batch and scheduled jobs; Prometheus + Grafana monitor
 ```
 
-| Service | URL (localhost only) |
+## Requirements
+
+- Docker Engine 24+ with Compose v2 (Windows: Docker Desktop + Git Bash or WSL2)
+- 16 GB RAM recommended (12 GB minimum for Docker), 25 GB free disk
+- `python3` / `python`, `curl` on the host (`make` optional — every target also runs via `bash scripts/lake.sh <target>`)
+
+## Run it
+
+Everything, from an empty machine (60–90 minutes the first time):
+
+```bash
+bash scripts/lake.sh run-all      # or: make run-all (list=1 shows the 13 steps; from=<step> resumes)
+bash scripts/lake.sh acceptance   # or: make acceptance -> reports/acceptance/<time>/acceptance.md
+```
+
+Or step by step, part by part:
+
+| Part | Commands (`make <t>` or `bash scripts/lake.sh <t>`) | Tests |
+|---|---|---|
+| 1 Foundation | `make env config build up check` | T01–T04 |
+| 2 Data | `make data check2` | profiling |
+| 3 NiFi | `make up-nifi nifi-setup check3` | T05, T07 |
+| 4 Streaming | `make up-stream simulate-swing check4` | T06 |
+| 5 Silver | `make bronze-batch silver-batch up-silver-live check5` | T08 |
+| 6 Great Expectations | `make db-migrate gx check6` | T09 |
+| 7 Gold + reconciliation | `make gold-batch`, `make gold-live run=swing2020`, `make check7` | T10, T11 |
+| 8 MLlib + MLflow | `make up-mlflow train check8` | T12, T13 |
+| 9 Airflow + warehouse | `make env-update db-migrate up-airflow dag-batch check9` | T14, T15 |
+| 10 Dashboard | `make up-dashboard up-live-serving check10` | T16 |
+| 11 Monitoring | `make up-monitoring check11` | T17 |
+| 12 Governance | `make catalog governance check12` | T18 |
+
+`bash scripts/lake.sh help` (or `make help`) lists every target.
+
+## Screenshots
+
+| Streamlit — election night (live) | Streamlit — swing states and flip model |
 |---|---|
-| MinIO console | http://localhost:9001 (root user from `.env`) |
-| MinIO S3 API | http://localhost:9000 |
-| PostgreSQL | localhost:15432, db `elections_dw` (containers: `postgres:5432`) |
-| Kafka (from host) | localhost:29092 (containers: `kafka:9092`) |
+| ![Live count](docs/screenshots/st_live.png) | ![Swing states](docs/screenshots/st_swing.png) |
+| **Streamlit — history 2000–2020** | **Streamlit — data quality and freshness** |
+| ![History](docs/screenshots/st_history.png) | ![Quality](docs/screenshots/st_quality.png) |
 
-Step-by-step guides: [docs/chunks/](docs/chunks/) · source data dictionary: [docs/data_dictionary.md](docs/data_dictionary.md)
+| Grafana — platform overview | Airflow — `batch_pipeline` runs |
+|---|---|
+| ![Grafana](docs/screenshots/grafana.png) | ![Airflow grid](docs/screenshots/airflow_grid.png) |
+| **NiFi — `LIVE_TO_KAFKA` flow** | **Great Expectations — Data Docs** |
+| ![NiFi](docs/screenshots/nifi_live.png) | ![GX](docs/screenshots/gx_docs.png) |
+| **MLflow — `state_flip_classifier` registry** | **MLflow — training runs** |
+| ![MLflow model](docs/screenshots/mlflow_model.png) | ![MLflow runs](docs/screenshots/mlflow_runs.png) |
+| **MinIO — Bronze bucket (Delta tables)** | **Spark — streaming queries** |
+| ![MinIO](docs/screenshots/minio_bronze.png) | ![Spark](docs/screenshots/spark_bronze.png) |
+| **Prometheus — alert rules** | **Prometheus — scrape targets** |
+| ![Alerts](docs/screenshots/prom_alerts.png) | ![Targets](docs/screenshots/prom_targets.png) |
 
-## Data (chunk 2)
+## Where to look (localhost only)
 
-```bash
-bash scripts/lake.sh data-medsl      # verifies + registers the MEDSL CSV (guestbook: download it once by hand)
-bash scripts/lake.sh data-census     # needs CENSUS_API_KEY in .env (free key)
-bash scripts/lake.sh profile         # reports/profiling/
-bash scripts/lake.sh check2          # chunk-2 acceptance tests
-```
+| Service | URL | Login |
+|---|---|---|
+| Streamlit dashboard | http://localhost:8501 | none (read-only data) |
+| Grafana | http://localhost:3001 (`GRAFANA_HOST_PORT`, internal `:3000`) | `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` |
+| Airflow | http://localhost:8080 | `AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD` |
+| MLflow | http://localhost:5000 | none (localhost only) |
+| NiFi | https://localhost:8443/nifi | `NIFI_USERNAME` / `NIFI_PASSWORD` |
+| MinIO console | http://localhost:9001 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` |
+| Prometheus | http://localhost:9090 | none (localhost only) |
+| Spark UI (streaming jobs) | http://localhost:4040, :4041, :4042 | none |
+| PostgreSQL | localhost:15432 (`PG_HOST_PORT`, internal `:5432`), db `elections_dw`, schema `dw` | `DASHBOARD_DB_USER` (read-only) |
+| Kafka (from the host) | localhost:29092 | none (localhost only) |
 
-## Ingestion (chunk 3: Apache NiFi 1.27.0)
+All credentials are random values generated in `.env` by `make env`. `.env` is never committed.
 
-```bash
-bash scripts/lake.sh up-nifi         # start NiFi (https://localhost:8443/nifi)
-bash scripts/lake.sh nifi-setup      # provision BATCH_FILES, CENSUS_API, LIVE_TO_KAFKA & export flows
-bash scripts/lake.sh nifi-test       # T05: send test events -> Kafka + DLQ
-bash scripts/lake.sh check3          # all chunk-3 acceptance tests (T03n, T05, T07)
-```
-
-## Streaming & Simulator (chunk 4)
-
-```bash
-docker compose build producer        # build stdlib-only simulator image
-bash scripts/lake.sh up-stream       # start Kafka -> Bronze Delta streaming (Spark UI :4040)
-bash scripts/lake.sh simulate-swing  # 7 swing states, 5 min replay
-bash scripts/lake.sh inspect-live    # inspect bronze/election_live and DLQ
-bash scripts/lake.sh check4          # chunk-4 acceptance test T06
-```
-
-## Silver Quality, Deduplication & Quarantine (chunk 5)
+## Stop and reset
 
 ```bash
-bash scripts/lake.sh test-rules      # 11 unit tests of Silver rules (no services needed)
-bash scripts/lake.sh bronze-batch    # landing -> Bronze Delta (medsl_history, census_acs)
-bash scripts/lake.sh silver-batch    # Bronze -> Silver batch (history_county, census_county)
-bash scripts/lake.sh up-silver-live  # continuous Bronze -> Silver live MERGE (Spark UI :4041)
-bash scripts/lake.sh check5          # chunk-5 acceptance test T08
+make stop                    # stop the containers of every profile, keep all data
+make start                   # start again what "make stop" stopped
+make down                    # remove containers of every profile, keep volumes (data)
+make purge-run run=<id>      # delete one simulation run everywhere (dry=1 to preview, bronze=1 for raw data)
+make reset-dangerous         # delete containers AND volumes: all lake, warehouse and Kafka data
 ```
 
-## Great Expectations Validation Reports (chunk 6)
+## Repository
 
-```bash
-bash scripts/lake.sh db-migrate      # apply postgres/init/30-gx-validations.sql to the running DB
-bash scripts/lake.sh gx              # 5 GX 0.18.21 suites -> HTML Data Docs + JSON + dw.gx_validations
-bash scripts/lake.sh check6          # chunk-6 acceptance test T09
+```text
+docker-compose.yml  Makefile  .env.example  README.md
+airflow/      DAGs (batch_pipeline, refresh_serving, lakehouse_maintenance) + image
+dashboard/    Streamlit app (read-only role)
+data/         raw source data (MEDSL + Census, versioned with its provenance manifest); see data/README.md
+docs/         technical report (PDF), catalogue, lineage, data dictionary, GDPR/security, screenshots
+exporter/     Prometheus exporter of data and business metrics
+grafana/      provisioning + generated dashboard
+kafka/ minio/ postgres/   bootstrap of topics, buckets/policies, databases/roles/warehouse
+mlflow/       tracking server image
+nifi/         flows and the live event contract
+presentation/ slides of the defence (coming soon)
+producer/     election-night simulator
+prometheus/   scrape config, alert rules, rule tests
+reports/      evidence: profiling, GX, reconciliation, acceptance, governance (not versioned)
+scripts/      downloads, checks per part, acceptance, run_all, governance, purge
+spark/        image, jobs/, lakehouse/ (library), sql/, runner/, tests/
+statsd/       Airflow StatsD mapping
 ```
 
-Open `reports/gx/gx/uncommitted/data_docs/local_site/index.html` in a browser
-(Windows: `start reports/gx/gx/uncommitted/data_docs/local_site/index.html`).
-The quarantine suite is a **negative control**: it must fail, and every quarantined
-row must be caught by at least one expectation. Guide: `docs/chunks/CHUNK_06_great_expectations.md`.
+## Documentation
 
-## Gold Layer, Spark SQL Cube & Lambda Reconciliation (chunk 7)
+| Document | Content |
+|---|---|
+| `docs/Rapport_Technique_US_Elections_Lakehouse.pdf` | technical report (French): problem, architecture and its justification, technical choices, ML results, governance and GDPR, limits |
+| `docs/RUN_PROJECT.md` | how to run the whole project, step by step |
+| `docs/data_catalog.md` | every dataset: owner, grain, source, frequency, quality, sensitivity, retention, real schema (`make catalog`) |
+| `docs/lineage.md` | dataset and job lineage, Mermaid graph, impact analysis |
+| `docs/data_dictionary.md` | meaning of every column, from the source to the dashboard |
+| `docs/gdpr_security.md` | personal-data analysis, secrets, network, access rights, retention, deletion |
 
-```bash
-bash scripts/lake.sh gold-batch      # Silver -> Gold batch (state_history, county_history, county_features, election_cube)
-bash scripts/lake.sh gold-live       # Speed layer Gold (state_live, county_live_final) + Lambda reconciliation + report
-bash scripts/lake.sh up-gold-live    # continuous 30 s Gold live rebuild service (Spark UI :4042)
-bash scripts/lake.sh gold-sql        # run the 8 Spark SQL analytics / cube / Delta history queries
-bash scripts/lake.sh inspect-gold    # acceptance checks T10a-e and T11a-e
-bash scripts/lake.sh check7          # chunk-7 acceptance test (T10 + T11 end-to-end)
-```
+## Known limits
 
-Reconciliation reports are written to `reports/reconciliation/<run_id>.md` (and `.json`).
-Guide: `docs/chunks/CHUNK_07_gold_reconciliation.md`.
-
-## Machine Learning with Spark MLlib & MLflow (chunk 8)
-
-```bash
-bash scripts/lake.sh up-mlflow       # build & start MLflow 2.14.1 server (http://localhost:5000)
-bash scripts/lake.sh train           # build gold/ml_features, train RF vs GBT (time-ordered folds), register @current
-bash scripts/lake.sh predict-live    # score latest simulation run -> gold/state_predictions
-bash scripts/lake.sh inspect-ml      # acceptance checks T12a-e and T13a-d
-bash scripts/lake.sh check8          # chunk-8 acceptance test (T12 + T13 end-to-end)
-```
-
-Model cards are written to `reports/ml/flip-<ts>.md` and logged as MLflow artifacts (`us-elections-flip`, model `state_flip_classifier@current`).
-Guide: `docs/chunks/CHUNK_08_mllib_mlflow.md`.
-
-## Airflow Orchestration & PostgreSQL Warehouse (chunk 9)
-
-```bash
-bash scripts/lake.sh env-update      # add Airflow & Spark runner secrets to .env
-bash scripts/lake.sh db-migrate      # apply postgres/init/40-serving-runs.sql
-bash scripts/lake.sh up-airflow      # start spark-runner + Airflow 2.9.3 (http://localhost:8080)
-bash scripts/lake.sh dag-batch       # unpause & trigger batch_pipeline DAG (T14)
-bash scripts/lake.sh dag-live        # unpause & trigger refresh_serving DAG
-bash scripts/lake.sh publish-dw      # atomic Gold -> stage -> dw publishing
-bash scripts/lake.sh maintain        # Delta OPTIMIZE + VACUUM (168 h retention)
-bash scripts/lake.sh inspect-dw      # acceptance checks T15a-g as read-only dashboard_ro role
-bash scripts/lake.sh check9          # chunk-9 acceptance test (T14 + T15 end-to-end)
-```
-
-Guide: `docs/chunks/CHUNK_09_airflow_serving.md`.
-
-## Streamlit Decision Dashboard (chunk 10)
-
-```bash
-bash scripts/lake.sh env-update       # add DASHBOARD_REFRESH_SECONDS=15 to .env
-bash scripts/lake.sh dashboard-test   # 15 unit tests (indicators, SQL safety, headless empty-DB waiting check)
-bash scripts/lake.sh up-dashboard     # build & start Streamlit 1.39.0 (http://localhost:8501)
-bash scripts/lake.sh dashboard-smoke  # T16 headless smoke check against real warehouse
-bash scripts/lake.sh up-live-serving  # start silver-live + gold-live + publish-live for ~1 min live updates
-bash scripts/lake.sh check10          # chunk-10 acceptance test T16 end-to-end
-```
-
-Guide: `docs/chunks/CHUNK_10_streamlit_dashboard.md`.
-
-## Monitoring with Prometheus & Grafana (chunk 11)
-
-```bash
-bash scripts/lake.sh env-update         # add GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD to .env
-python grafana/build_dashboard.py       # generate grafana/dashboards/lakehouse-overview.json (24 panels)
-bash scripts/lake.sh prom-check         # promtool config + alert rule unit tests
-bash scripts/lake.sh exporter-test      # 5 unit tests of lakehouse-exporter
-bash scripts/lake.sh up-monitoring      # start Prometheus (:9090), Grafana (:3001), and exporters
-bash scripts/lake.sh metrics            # inspect live lakehouse_* metrics
-bash scripts/lake.sh check11            # chunk-11 acceptance test T17 end-to-end
-```
-
-Guide: `docs/chunks/CHUNK_11_prometheus_grafana.md`.
+A simulation instead of a real feed; a single machine (Spark `local[*]`); Kafka, MLflow
+and Prometheus without authentication (acceptable only because they listen on
+localhost); a small ML dataset (51 states, a few elections); no Kafka consumer-lag
+metric (Spark keeps its offsets in Delta checkpoints, not in a consumer group); a
+documentary catalogue, not a metadata service.

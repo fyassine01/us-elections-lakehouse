@@ -86,7 +86,7 @@ $DC exec -T airflow-scheduler airflow dags trigger refresh_serving -e "$LIVE_DAT
 wait_dag_run refresh_serving "$LIVE_DATE" 30
 
 echo "8) T15: warehouse checks with the READ-ONLY role"
-docker compose run --rm -T spark python jobs/inspect_dw.py --require-live
+docker compose run --rm -T dw-inspector --require-live
 
 echo
 echo "Chunk 9: ALL TESTS PASSED  (run $RUN_ID published; Airflow http://localhost:8080)"

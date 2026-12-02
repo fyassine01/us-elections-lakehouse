@@ -1,7 +1,7 @@
 # NiFi flows
 
 Three process groups, running in Apache NiFi 1.27.0 (`https://localhost:8443/nifi`) and provisioned reproducibly via `scripts/setup_nifi_flows.py`.
-The full step-by-step specification is in `docs/chunks/CHUNK_03_nifi_ingestion.md`.
+The exported flow definitions are in `flows/`.
 
 | Process group | Path | Output |
 |---|---|---|

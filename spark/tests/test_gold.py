@@ -70,6 +70,25 @@ class TestStateLive(Base):
         self.assertEqual(rows[-1]["leader"], "DEMOCRAT")
         self.assertEqual(rows[-1]["electoral_votes"], 3)
 
+    def test_last_event_with_milliseconds_is_in_the_final_snapshot(self):
+        """Regression (run video-20261129T163117): a last event at hh:mm:30.469 used to fall
+        AFTER the end of the grid (unix_timestamp truncates to the second), so the final
+        snapshot of Nevada missed one county update. The final snapshot = every last update."""
+        s = dt.timedelta(seconds=1)
+        last = T0 + 30 * s + dt.timedelta(milliseconds=469)
+        self.view("silver_live_events", [
+            ("r1", 2020, 1, T0 + 5 * s, "NV", "32003", 50, 40, 0, 90, None, False),
+            ("r1", 2020, 1, T0 + 8 * s, "NV", "32013", 3, 2, 0, 5, None, False),
+            ("r1", 2020, 2, last,       "NV", "32013", 4, 3, 0, 7, None, False),   # the late-in-second update
+        ], EVENTS)
+        self.view("silver_history_county", [
+            (2020, "NV", "32003", "Clark", 1, 1, 0, 2), (2020, "NV", "32013", "Humboldt", 1, 1, 0, 2)], HISTORY)
+        rows = run_sql(self.spark, "gold/state_live", run_id="r1", snapshot_seconds=30).orderBy("snapshot_ts").collect()
+        final = [r for r in rows if r["is_final_snapshot"]]
+        self.assertEqual(len(final), 1)
+        self.assertGreaterEqual(final[0]["snapshot_ts"], last)
+        self.assertEqual(final[0]["total_counted"], 97)                 # 90 + 7, not 90 + 5
+
 
 class TestReconciliation(Base):
     def test_status_and_reason_of_every_gap(self):
