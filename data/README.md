@@ -15,7 +15,7 @@ data/
 │       └── manifest.json         run parameters and counts of injected anomalies
 └── external/
     └── medsl_precinct_2024/      large companion dataset: 2024 results per precinct
-        ├── medsl_2024_precinct_president.zip   400 MB CSV, 2,291,376 rows, 201,762 precincts
+        ├── by_state/<state>/part-*.csv   400 MB uncompressed, 2,291,376 rows, 201,762 precincts
         └── README.md             provenance, SHA-256, full profile
 ```
 
@@ -54,7 +54,8 @@ professional and doctorate degrees, state and county FIPS)
 
 [`external/medsl_precinct_2024/`](external/medsl_precinct_2024/README.md) holds the MEDSL 2024
 presidential returns at the finest published grain, the precinct: **399.5 MB, 2,291,376 rows,
-201,762 precincts in 3,143 counties** (zipped to 13.5 MB to fit GitHub's file limit). It was
+201,762 precincts in 3,143 counties**, uncompressed and partitioned by state (one folder per state,
+no file over 45 MB, to fit GitHub's 100 MB file limit). It was
 collected and profiled for the next step of the project (precinct grain and 2024); the current
 pipeline does not read it.
 

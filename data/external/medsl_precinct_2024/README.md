@@ -1,15 +1,29 @@
 # MEDSL 2024 precinct-level presidential returns (companion dataset)
 
-Large companion dataset collected for the project: the 2024 US presidential results at the
-finest grain published, the **precinct** (voting district). It is stored compressed because
-the CSV (400 MB) exceeds GitHub's 100 MB file limit.
+Large companion dataset of the project: the 2024 US presidential results at the finest grain
+published, the **precinct** (voting district). The original CSV (399.5 MB) exceeds GitHub's
+100 MB file limit, so it is stored **uncompressed, partitioned by state**: one folder per
+state, every file with the header, none over 45 MB.
+
+```text
+medsl_precinct_2024/
+├── by_state/
+│   ├── AK/part-00000.csv
+│   ├── AL/part-00000.csv
+│   ├── ...
+│   ├── CA/part-00000.csv  part-00001.csv     (large states are split in two parts)
+│   └── WY/part-00000.csv
+├── _partitions.json            rows, size and files of every state + SHA-256 of the original CSV
+├── MEDSL_README.md             MEDSL's own documentation (sources, warnings per state)
+└── 2024-precincts-codebook.md  meaning of every column
+```
 
 | | |
 |---|---|
-| File | `medsl_2024_precinct_president.zip` (13.5 MB) → `PRESIDENT_precinct_general.csv` (399.5 MB) + `README.md` + `2024-precincts-codebook.md` |
 | Source | MIT Election Data + Science Lab, *2024 Precinct-Level Election Returns*, Harvard Dataverse ([MEDSL election returns](https://dataverse.harvard.edu/dataverse/medsl_election_returns)) |
 | Licence | see the dataset page on Harvard Dataverse |
-| SHA-256 of the zip | `914c7539d4bf263992a04d90c23aea534422679c1dc2741721ebad13f9767598` |
+| Original file | `PRESIDENT_precinct_general.csv`, 399,528,254 bytes, SHA-256 `a5bd58199717a37b9c02a39f4ecbc75142356e923ab953f970946b1c8e6c158c` |
+| Partitioning | rows kept identical, only regrouped by `state_po` (2,291,376 rows in total, checked) |
 
 ## Profile (computed on the full file)
 
@@ -28,19 +42,23 @@ Columns: `precinct, office, party_detailed, party_simplified, mode, votes, count
 jurisdiction_name, jurisdiction_fips, candidate, district, dataverse, year, stage, state, special,
 writein, state_po, state_fips, state_cen, state_ic, date, magnitude`.
 
-## Status in the project
-
-This file is **not read by the current pipeline**, which works on the county file
-2000–2020 (`../../raw/medsl/`). Nothing reads `data/external/`. It is kept here for the next
-step of the project: extending the lakehouse to the precinct grain and to 2024. The same
-MEDSL warnings apply as for the county file: select the right `mode` rows (a `TOTAL` row and
-split modes of the same precinct must not be added together), and treat zero-vote rows with
-care (see the codebook inside the zip).
-
-Read it without extracting:
+## Read it
 
 ```python
-import zipfile, pandas as pd
-z = zipfile.ZipFile("medsl_2024_precinct_president.zip")
-df = pd.read_csv(z.open("PRESIDENT_precinct_general.csv"), dtype=str, nrows=5)
+# Spark (the whole country, 2.29 million rows)
+df = (spark.read.option("header", True).option("recursiveFileLookup", True)
+      .csv("data/external/medsl_precinct_2024/by_state"))
+
+# pandas (one state)
+import pandas as pd
+ga = pd.read_csv("data/external/medsl_precinct_2024/by_state/GA/part-00000.csv", dtype=str)
 ```
+
+## Status in the project
+
+This dataset is **not read by the current pipeline**, which works on the county file
+2000–2020 (`../../raw/medsl/`); nothing in the code reads `data/external/`. It is the input
+of the next step of the project: extending the lakehouse to the precinct grain and to 2024.
+The same MEDSL warnings apply as for the county file: select the right `mode` rows (a `TOTAL`
+row and split modes of the same precinct must not be added together), and treat zero-vote
+rows with care (see the codebook).

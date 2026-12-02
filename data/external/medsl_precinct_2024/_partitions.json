@@ -1,0 +1,393 @@
+{
+ "source_csv_sha256": "a5bd58199717a37b9c02a39f4ecbc75142356e923ab953f970946b1c8e6c158c",
+ "source_csv_bytes": 399528254,
+ "rows_total": 2291376,
+ "columns": [
+  "precinct",
+  "office",
+  "party_detailed",
+  "party_simplified",
+  "mode",
+  "votes",
+  "county_name",
+  "county_fips",
+  "jurisdiction_name",
+  "jurisdiction_fips",
+  "candidate",
+  "district",
+  "dataverse",
+  "year",
+  "stage",
+  "state",
+  "special",
+  "writein",
+  "state_po",
+  "state_fips",
+  "state_cen",
+  "state_ic",
+  "date",
+  "magnitude"
+ ],
+ "partitions": {
+  "AK": {
+   "rows": 17714,
+   "bytes": 3313622,
+   "files": [
+    "by_state/AK/part-00000.csv"
+   ]
+  },
+  "AL": {
+   "rows": 16586,
+   "bytes": 2812140,
+   "files": [
+    "by_state/AL/part-00000.csv"
+   ]
+  },
+  "AR": {
+   "rows": 61257,
+   "bytes": 10725186,
+   "files": [
+    "by_state/AR/part-00000.csv"
+   ]
+  },
+  "AZ": {
+   "rows": 24479,
+   "bytes": 4190668,
+   "files": [
+    "by_state/AZ/part-00000.csv"
+   ]
+  },
+  "CA": {
+   "rows": 300204,
+   "bytes": 53212490,
+   "files": [
+    "by_state/CA/part-00000.csv",
+    "by_state/CA/part-00001.csv"
+   ]
+  },
+  "CO": {
+   "rows": 44786,
+   "bytes": 7668948,
+   "files": [
+    "by_state/CO/part-00000.csv"
+   ]
+  },
+  "CT": {
+   "rows": 54519,
+   "bytes": 11007496,
+   "files": [
+    "by_state/CT/part-00000.csv"
+   ]
+  },
+  "DC": {
+   "rows": 864,
+   "bytes": 164782,
+   "files": [
+    "by_state/DC/part-00000.csv"
+   ]
+  },
+  "DE": {
+   "rows": 10660,
+   "bytes": 1848150,
+   "files": [
+    "by_state/DE/part-00000.csv"
+   ]
+  },
+  "FL": {
+   "rows": 57120,
+   "bytes": 9048343,
+   "files": [
+    "by_state/FL/part-00000.csv"
+   ]
+  },
+  "GA": {
+   "rows": 10821,
+   "bytes": 1798433,
+   "files": [
+    "by_state/GA/part-00000.csv"
+   ]
+  },
+  "HI": {
+   "rows": 2111,
+   "bytes": 363688,
+   "files": [
+    "by_state/HI/part-00000.csv"
+   ]
+  },
+  "IA": {
+   "rows": 26448,
+   "bytes": 4649190,
+   "files": [
+    "by_state/IA/part-00000.csv"
+   ]
+  },
+  "ID": {
+   "rows": 12805,
+   "bytes": 2058447,
+   "files": [
+    "by_state/ID/part-00000.csv"
+   ]
+  },
+  "IL": {
+   "rows": 60615,
+   "bytes": 9865577,
+   "files": [
+    "by_state/IL/part-00000.csv"
+   ]
+  },
+  "IN": {
+   "rows": 40858,
+   "bytes": 6993175,
+   "files": [
+    "by_state/IN/part-00000.csv"
+   ]
+  },
+  "KS": {
+   "rows": 18264,
+   "bytes": 3209600,
+   "files": [
+    "by_state/KS/part-00000.csv"
+   ]
+  },
+  "KY": {
+   "rows": 44777,
+   "bytes": 7274314,
+   "files": [
+    "by_state/KY/part-00000.csv"
+   ]
+  },
+  "LA": {
+   "rows": 41855,
+   "bytes": 7437650,
+   "files": [
+    "by_state/LA/part-00000.csv"
+   ]
+  },
+  "MA": {
+   "rows": 26334,
+   "bytes": 4838163,
+   "files": [
+    "by_state/MA/part-00000.csv"
+   ]
+  },
+  "MD": {
+   "rows": 332860,
+   "bytes": 59225783,
+   "files": [
+    "by_state/MD/part-00000.csv",
+    "by_state/MD/part-00001.csv"
+   ]
+  },
+  "ME": {
+   "rows": 4096,
+   "bytes": 687378,
+   "files": [
+    "by_state/ME/part-00000.csv"
+   ]
+  },
+  "MI": {
+   "rows": 43853,
+   "bytes": 8170448,
+   "files": [
+    "by_state/MI/part-00000.csv"
+   ]
+  },
+  "MN": {
+   "rows": 41030,
+   "bytes": 6755396,
+   "files": [
+    "by_state/MN/part-00000.csv"
+   ]
+  },
+  "MO": {
+   "rows": 28180,
+   "bytes": 4809055,
+   "files": [
+    "by_state/MO/part-00000.csv"
+   ]
+  },
+  "MS": {
+   "rows": 15624,
+   "bytes": 2722150,
+   "files": [
+    "by_state/MS/part-00000.csv"
+   ]
+  },
+  "MT": {
+   "rows": 3635,
+   "bytes": 621185,
+   "files": [
+    "by_state/MT/part-00000.csv"
+   ]
+  },
+  "NC": {
+   "rows": 92256,
+   "bytes": 15820064,
+   "files": [
+    "by_state/NC/part-00000.csv"
+   ]
+  },
+  "ND": {
+   "rows": 1466,
+   "bytes": 248101,
+   "files": [
+    "by_state/ND/part-00000.csv"
+   ]
+  },
+  "NE": {
+   "rows": 5852,
+   "bytes": 984791,
+   "files": [
+    "by_state/NE/part-00000.csv"
+   ]
+  },
+  "NH": {
+   "rows": 2130,
+   "bytes": 369094,
+   "files": [
+    "by_state/NH/part-00000.csv"
+   ]
+  },
+  "NJ": {
+   "rows": 139229,
+   "bytes": 26486005,
+   "files": [
+    "by_state/NJ/part-00000.csv"
+   ]
+  },
+  "NM": {
+   "rows": 15183,
+   "bytes": 2693772,
+   "files": [
+    "by_state/NM/part-00000.csv"
+   ]
+  },
+  "NV": {
+   "rows": 8355,
+   "bytes": 1400867,
+   "files": [
+    "by_state/NV/part-00000.csv"
+   ]
+  },
+  "NY": {
+   "rows": 143982,
+   "bytes": 24012591,
+   "files": [
+    "by_state/NY/part-00000.csv"
+   ]
+  },
+  "OH": {
+   "rows": 124292,
+   "bytes": 19832682,
+   "files": [
+    "by_state/OH/part-00000.csv"
+   ]
+  },
+  "OK": {
+   "rows": 39720,
+   "bytes": 6699671,
+   "files": [
+    "by_state/OK/part-00000.csv"
+   ]
+  },
+  "OR": {
+   "rows": 12259,
+   "bytes": 1913705,
+   "files": [
+    "by_state/OR/part-00000.csv"
+   ]
+  },
+  "PA": {
+   "rows": 36748,
+   "bytes": 6235600,
+   "files": [
+    "by_state/PA/part-00000.csv"
+   ]
+  },
+  "RI": {
+   "rows": 15904,
+   "bytes": 3070415,
+   "files": [
+    "by_state/RI/part-00000.csv"
+   ]
+  },
+  "SC": {
+   "rows": 49434,
+   "bytes": 9053680,
+   "files": [
+    "by_state/SC/part-00000.csv"
+   ]
+  },
+  "SD": {
+   "rows": 2764,
+   "bytes": 501204,
+   "files": [
+    "by_state/SD/part-00000.csv"
+   ]
+  },
+  "TN": {
+   "rows": 13034,
+   "bytes": 2224952,
+   "files": [
+    "by_state/TN/part-00000.csv"
+   ]
+  },
+  "TX": {
+   "rows": 48560,
+   "bytes": 7706591,
+   "files": [
+    "by_state/TX/part-00000.csv"
+   ]
+  },
+  "UT": {
+   "rows": 52835,
+   "bytes": 8654746,
+   "files": [
+    "by_state/UT/part-00000.csv"
+   ]
+  },
+  "VA": {
+   "rows": 18683,
+   "bytes": 3350887,
+   "files": [
+    "by_state/VA/part-00000.csv"
+   ]
+  },
+  "VT": {
+   "rows": 3113,
+   "bytes": 527164,
+   "files": [
+    "by_state/VT/part-00000.csv"
+   ]
+  },
+  "WA": {
+   "rows": 58916,
+   "bytes": 9709652,
+   "files": [
+    "by_state/WA/part-00000.csv"
+   ]
+  },
+  "WI": {
+   "rows": 54015,
+   "bytes": 10826793,
+   "files": [
+    "by_state/WI/part-00000.csv"
+   ]
+  },
+  "WV": {
+   "rows": 8255,
+   "bytes": 1428124,
+   "files": [
+    "by_state/WV/part-00000.csv"
+   ]
+  },
+  "WY": {
+   "rows": 2036,
+   "bytes": 317396,
+   "files": [
+    "by_state/WY/part-00000.csv"
+   ]
+  }
+ },
+ "layout": "by_state/<state_po>/part-NNNNN.csv (each file has the header; state_po is also a column)"
+}
