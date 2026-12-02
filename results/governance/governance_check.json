@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-12-02T09:57:41.993277+00:00",
+  "ok": true,
+  "checks": [
+    {
+      "check": "G1",
+      "name": ".env ignored and not tracked by Git",
+      "ok": true,
+      "detail": "ignored=True, tracked=False"
+    },
+    {
+      "check": "G1",
+      "name": ".env readable by its owner only",
+      "ok": true,
+      "detail": "Windows NTFS user-profile ACL (POSIX chmod is a no-op on NTFS)"
+    },
+    {
+      "check": "G2",
+      "name": "no placeholder or empty secret in .env",
+      "ok": true,
+      "detail": "12 secrets set"
+    },
+    {
+      "check": "G3",
+      "name": "no .env secret in versioned files",
+      "ok": true,
+      "detail": "none found"
+    },
+    {
+      "check": "G4",
+      "name": "every published port bound to localhost",
+      "ok": true,
+      "detail": "14 ports checked"
+    },
+    {
+      "check": "G5",
+      "name": "every image pinned to a version",
+      "ok": true,
+      "detail": "25 services checked"
+    },
+    {
+      "check": "G6",
+      "name": "no privileged container except the opt-in cAdvisor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "G7",
+      "name": "governance documents present",
+      "ok": true,
+      "detail": "7 documents"
+    },
+    {
+      "check": "G8",
+      "name": "catalogue complete and valid",
+      "ok": true,
+      "detail": "52 datasets, generated 2026-11-29 19:24 UTC"
+    }
+  ]
+}

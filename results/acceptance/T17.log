@@ -1,0 +1,22 @@
+[PASS] T17a target prometheus up  prometheus:9090=up
+[PASS] T17a target lakehouse up  lakehouse-exporter:9108=up
+[PASS] T17a target kafka up  kafka-exporter:9308=up
+[PASS] T17a target minio up  minio:9000=up
+[PASS] T17a target airflow up  statsd-exporter:9102=up
+[PASS] T17a target spark-streaming up  silver-live:4040=up, stream-bronze:4040=up
+[info] optional target spark-on-demand: spark-runner:4040=down, publish-live:4040=up, gold-live:4040=up
+[info] optional target nifi: nifi:9092=up
+[info] optional target cadvisor: cadvisor:8080=up
+[PASS] T17b warehouse metrics  lakehouse_warehouse_up
+[PASS] T17b freshness metrics  17 datasets with an age
+[PASS] T17c Kafka offsets  3 partitions of election_results
+[PASS] T17d Spark driver metrics  672 series from the streaming drivers
+[info] streaming input-rate series: ['metrics_silver_live_driver_spark_streaming_silver_live_inputRate_total_Value', 'metrics_stream_kafka_to_bronze_driver_spark_streaming_election_live_inputRate_total_Value', 'metrics_stream_kafka_to_bronze_driver_spark_streaming_election_live_dlq_inputRate_total_Value']
+[info] Airflow metrics: present
+[PASS] T17f alert rules loaded  ['availability', 'data', 'orchestration']
+[PASS] T17g Grafana healthy  
+[PASS] T17g Prometheus data source  http://prometheus:9090
+[PASS] T17g data source reaches Prometheus  Successfully queried the Prometheus API.
+[PASS] T17h dashboard provisioned  25 panels
+
+T17 monitoring: ALL CHECKS PASSED

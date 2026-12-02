@@ -1,0 +1,6 @@
+ Container us-elections-lakehouse-minio-init-run-866b1e954fcb Creating 
+ Container us-elections-lakehouse-minio-init-run-866b1e954fcb Created 
+[2026-11-25 14:28:54 UTC] 9.7MiB STANDARD ingest_date=2026-11-25/countypres_2000-2024.csv
+[2026-11-25 15:35:25 UTC] 5.8KiB STANDARD 00000000000000000000.json
+[2026-11-25 15:35:28 UTC] 1.8KiB STANDARD 00000000000000000001.json
+[2026-11-25 15:35:25 UTC]     0B STANDARD _commits/

@@ -1,0 +1,55 @@
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-1fa114159be3 Creating 
+ Container us-elections-lakehouse-spark-run-1fa114159be3 Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 11:52:44 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 11:52:54 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/11/27 11:53:21 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[PASS] T08a distinct valid events (2210 / expected 2210)
+[PASS] T08b quarantine = injected corruptions (14 rows, kinds ['fips_short', 'missing_event_id', 'negative_votes', 'over_expected', 'pct_out_of_range', 'unknown_state'])
+    rules that fired:
++------------------+-----+
+|rule              |count|
++------------------+-----+
+|fips_matches_state|6    |
+|state_valid       |3    |
+|event_id_present  |3    |
+|fips_format       |3    |
+|pct_range         |2    |
+|votes_non_negative|2    |
+|sum_consistent    |2    |
+|within_expected   |1    |
++------------------+-----+
+
+[PASS] T08c duplicates removed (event_id unique in Silver) (76 duplicated event_ids in Bronze, 0 in Silver)
+[PASS] T08d current state == official 2020 result for every county (513 counties, 0 mismatches)
+[PASS] T08e silver.history_county populated (18,917 rows)
+[PASS] T08e silver.census_county populated (9,427 rows)
+
+Example of a quarantined event (what to show at the defense):
++----------------------------------------+-----------+----------------+---------------------------------+
+|event_id                                |county_fips|injected_fault  |dq_failed_rules                  |
++----------------------------------------+-----------+----------------+---------------------------------+
+|demo-20261127T112019-2020-26061-002-bad5|26061      |over_expected   |[within_expected]                |
+|demo-20261127T112019-2020-37025-001-bad7|7025       |fips_short      |[fips_format, fips_matches_state]|
+|demo-20261127T112019-2020-13209-002-bad2|13209      |pct_out_of_range|[pct_range]                      |
++----------------------------------------+-----------+----------------+---------------------------------+
+only showing top 3 rows
+

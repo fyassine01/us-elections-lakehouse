@@ -1,0 +1,31 @@
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-888e95bce11b Creating 
+ Container us-elections-lakehouse-spark-run-888e95bce11b Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 11:54:37 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 11:54:42 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/11/27 11:55:06 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[PASS] T10a state_history: one row per state and election  years={2000: 51, 2004: 51, 2008: 51, 2012: 51, 2016: 51, 2020: 51} duplicates=0
+[PASS] T10b state totals = Silver counties + non-county units  years with a gap: 0
+[PASS] T10c margin, winner and totals are consistent  bad rows: 0
+[PASS] T10d cube: grand total and region rollup = sum of states  cube levels=12 (expected 12), years with a gap=0
+[PASS] T10e Spark SQL example query of the guide runs  306 rows (state x year)
+
+5/5 checks passed

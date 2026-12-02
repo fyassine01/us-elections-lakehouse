@@ -20,6 +20,14 @@ Docker Compose.
 > Model outputs are **experimental**, not forecasts. Only public aggregated data
 > (county, state) is processed: no personal data (see `docs/gdpr_security.md`).
 
+## Data and results at a glance
+
+| | |
+|---|---|
+| **Data** ([`data/`](data/README.md)) | MEDSL county returns 2000–2020 (94,151 rows), Census ACS 2012/2016/2020 (~3,220 counties each), and a simulated 2020 election night in 7 swing states (2,350 events with injected duplicates, late, corrupted and malformed ones) |
+| **Results** ([`results/`](results/README.md)) | 18/18 acceptance tests · 513/513 counties reconciled to the vote (31,065,426 = 31,065,426) · ROC-AUC 0.913 on 2020 · governance checks G1–G8 passed |
+| **Report** | [`docs/Rapport_Technique_US_Elections_Lakehouse.pdf`](docs/Rapport_Technique_US_Elections_Lakehouse.pdf) (French, 19 pages) |
+
 ## Architecture
 
 ![Global architecture: Lambda + Medallion lakehouse](docs/architecture.png)
@@ -125,23 +133,24 @@ make reset-dangerous         # delete containers AND volumes: all lake, warehous
 ## Repository
 
 ```text
-docker-compose.yml  Makefile  .env.example  README.md
-airflow/      DAGs (batch_pipeline, refresh_serving, lakehouse_maintenance) + image
-dashboard/    Streamlit app (read-only role)
-data/         raw source data (MEDSL + Census, versioned with its provenance manifest); see data/README.md
-docs/         technical report (PDF), catalogue, lineage, data dictionary, GDPR/security, screenshots
-exporter/     Prometheus exporter of data and business metrics
-grafana/      provisioning + generated dashboard
-kafka/ minio/ postgres/   bootstrap of topics, buckets/policies, databases/roles/warehouse
-mlflow/       tracking server image
-nifi/         flows and the live event contract
-presentation/ slides of the defence (coming soon)
-producer/     election-night simulator
-prometheus/   scrape config, alert rules, rule tests
-reports/      evidence: profiling, GX, reconciliation, acceptance, governance (not versioned)
-scripts/      downloads, checks per part, acceptance, run_all, governance, purge
-spark/        image, jobs/, lakehouse/ (library), sql/, runner/, tests/
-statsd/       Airflow StatsD mapping
+us-elections-lakehouse/
+├── README.md  docker-compose.yml  Makefile  .env.example
+├── data/          the DATA: MEDSL + Census source files, a simulated election night  → data/README.md
+├── results/       the RESULTS: 18/18 tests, reconciliation, quality, ML, governance  → results/README.md
+├── docs/          technical report (PDF), architecture diagram, screenshots, catalogue, lineage, GDPR
+├── presentation/  slides of the defence
+│
+├── spark/         Spark jobs (Bronze, Silver, Gold, ML), shared library, Spark SQL, tests
+├── nifi/          the 3 NiFi flows and the live-event JSON contract
+├── producer/      election-night simulator
+├── airflow/       DAGs: batch_pipeline, refresh_serving, lakehouse_maintenance
+├── dashboard/     Streamlit app (read-only role)
+├── exporter/      Prometheus exporter of data and business metrics
+│
+├── kafka/  minio/  postgres/    bootstrap of topics, buckets/policies, databases/roles/warehouse
+├── mlflow/  prometheus/  grafana/  statsd/   tracking server, scrape + alert rules, dashboard
+├── scripts/       run_all (13 steps), acceptance (T01–T18), demo, data download, governance, purge
+└── reports/       written at run time by the pipeline (not versioned; snapshot in results/)
 ```
 
 ## Documentation

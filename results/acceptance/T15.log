@@ -1,0 +1,28 @@
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-dw-inspector-run-2065f2c752f6 Creating 
+ Container us-elections-lakehouse-dw-inspector-run-2065f2c752f6 Created 
+[PASS] T15a dimensions loaded  dim_state=51 dim_election=6 dim_county=3,143
+[PASS] T15b fact_state_history: 51 states per election  2000: 51 states / 105,411,375 votes, 2004: 51 states / 122,320,549 votes, 2008: 51 states / 131,187,337 votes, 2012: 51 states / 129,048,916 votes, 2016: 51 states / 136,498,163 votes, 2020: 51 states / 158,477,710 votes
+[PASS] T15c fact_county_history filled for every election  2000: 3,152, 2004: 3,153, 2008: 3,153, 2012: 3,153, 2016: 3,153, 2020: 3,153
+[PASS] T15d ML scores published (chunk 8)  fact_flip_score=204 rows
+[PASS] T15e live run published (state x snapshot, reconciliation, predictions)  run=demo-20261127T112019 states=7 with pct=0 votes=31,065,426 reconciliation=(513, 513, 0) predictions=7
+[PASS] T15f freshness recorded for the published tables  dw.dim_county 3,143 rows at 2026-11-26 20:27; dw.fact_county_history 18,917 rows at 2026-11-26 20:27; dw.fact_flip_score 204 rows at 2026-11-26 20:27; dw.fact_reconciliation 520 rows at 2026-11-27 11:52; dw.fact_state_history 306 rows at 2026-11-26 20:27; dw.fact_state_live 84 rows at 2026-11-27 11:52; dw.fact_swing_prediction 84 rows at 2026-11-27 11:52; dw.live_run 1 rows at 2026-11-27 11:52
+[PASS] T15g the dashboard role is read-only (INSERT refused)  dashboard_ro
+
+7/7 checks passed

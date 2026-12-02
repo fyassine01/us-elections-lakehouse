@@ -1,0 +1,80 @@
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-9e24badc696d Creating 
+ Container us-elections-lakehouse-spark-run-9e24badc696d Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 11:48:58 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 11:49:10 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+
+=== bronze/election_live
+26/11/27 11:49:53 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+rows: 4,931
++-----------+-----+
+|ingest_date|count|
++-----------+-----+
+|2026-11-25 |117  |
+|2026-11-26 |2510 |
+|2026-11-27 |2304 |
++-----------+-----+
+
++---------------+----+----------+----------+-----------------------+
+|kafka_partition|rows|min_offset|max_offset|last_ingestion         |
++---------------+----+----------+----------+-----------------------+
+|0              |1559|0         |1558      |2026-11-27 11:47:50.032|
+|1              |1495|0         |1494      |2026-11-27 11:35:32.602|
+|2              |1877|0         |1876      |2026-11-27 11:36:04.513|
++---------------+----+----------+----------+-----------------------+
+
+event_ids received more than once (removed later in Silver): 190
+rows without event_id (quarantined later in Silver): 11
+
+Sample (raw, as received):
++---------+---------------+------------+------------------------+--------------------------------------------------------------------------------------------------------------+
+|kafka_key|kafka_partition|kafka_offset|nifi_received_ts        |raw_json_start                                                                                                |
++---------+---------------+------------+------------------------+--------------------------------------------------------------------------------------------------------------+
+|4013     |0              |1558        |2026-11-27T11:47:41.512Z|{"event_id":"test-20261127T114740-002","event_ts":"2026-11-10T12:00:05Z","election_year":2020,"update_seq":1,"|
+|04013    |0              |1557        |2026-11-27T11:47:41.156Z|{"event_id":"test-20261127T114740-001","event_ts":"2026-11-10T12:00:00Z","election_year":2020,"update_seq":1,"|
+|32013    |2              |1876        |2026-11-27T11:35:55.318Z|{"run_id": "demo-20261127T112019", "event_id": "demo-20261127T112019-2020-32013-004", "event_ts": "2026-11-27T|
+|32003    |2              |1875        |2026-11-27T11:35:43.218Z|{"run_id": "demo-20261127T112019", "event_id": "demo-20261127T112019-2020-32003-007", "event_ts": "2026-11-27T|
+|55095    |2              |1874        |2026-11-27T11:35:33.203Z|{"run_id": "demo-20261127T112019", "event_id": "demo-20261127T112019-2020-55095-005", "event_ts": "2026-11-27T|
++---------+---------------+------------+------------------------+--------------------------------------------------------------------------------------------------------------+
+only showing top 5 rows
+
+Delta detail (note delta.appendOnly=true):
++--------+----------------+--------------------------+
+|numFiles|partitionColumns|properties                |
++--------+----------------+--------------------------+
+|159     |[ingest_date]   |{delta.appendOnly -> true}|
++--------+----------------+--------------------------+
+
+=== bronze/election_live_dlq
+rows: 62
++------------------------+------------------------------------------------------------------------------------------+
+|dlq_reason              |raw_json_start                                                                            |
++------------------------+------------------------------------------------------------------------------------------+
+|parse_or_publish_failure|{"run_id": "check9-20261126T123716", "event_id": "check9-20261126T123716-2020-10005-004-ma|
+|parse_or_publish_failure|{"run_id": "check7-20261126T091806", "event_id": "check7-20261126T091806-2020-10005-004-ma|
+|parse_or_publish_failure|{"event_id":"test-20261125T143934-003", "votes_dem": 12,,}                                |
+|parse_or_publish_failure|{"run_id": "check4-20261125T144724", "event_id": "check4-20261125T144724-2020-44005-001-ma|
+|parse_or_publish_failure|{"run_id": "check4-20261125T144724", "event_id": "check4-20261125T144724-2020-10001-002-ma|
++------------------------+------------------------------------------------------------------------------------------+
+only showing top 5 rows
+
+=== run demo-20261127T112019: main 2300/2300, dlq 9/9
+[PASS] T06 Kafka -> Spark Structured Streaming -> Delta Bronze

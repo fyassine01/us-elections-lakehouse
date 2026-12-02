@@ -1,0 +1,145 @@
+{
+  "generated_at_utc": "2026-12-01T19:50:22+00:00",
+  "source": "real",
+  "medsl": {
+    "file": "countypres_2000-2024.csv",
+    "rows": 94151,
+    "columns": [
+      "state",
+      "county_name",
+      "year",
+      "state_po",
+      "county_fips",
+      "office",
+      "candidate",
+      "party",
+      "candidatevotes",
+      "totalvotes",
+      "version",
+      "mode"
+    ],
+    "in_scope": {
+      "rows": 72617,
+      "duplicate_rows_natural_key": 0,
+      "exact_duplicate_rows": 0,
+      "blank_mode_rows": 0,
+      "rows_missing_fips": 52,
+      "rows_nonstandard_fips": 21,
+      "non_numeric_votes": 0,
+      "counties_total_and_breakdown": 28,
+      "counties_breakdown_only": 849,
+      "counties_totalvotes_mismatch": 0
+    },
+    "years": [
+      2000,
+      2004,
+      2008,
+      2012,
+      2016,
+      2020,
+      2024
+    ],
+    "years_out_of_scope": [
+      2024
+    ],
+    "states_per_year": {
+      "2000": 51,
+      "2004": 51,
+      "2008": 51,
+      "2012": 51,
+      "2016": 51,
+      "2020": 51,
+      "2024": 51
+    },
+    "bad_state_po": [],
+    "rows_missing_fips": 52,
+    "rows_nonstandard_fips": 21,
+    "rows_fips_state_mismatch": 4,
+    "counties_total_and_breakdown": 757,
+    "counties_breakdown_only": 1225,
+    "counties_totalvotes_mismatch": 197,
+    "duplicate_rows_natural_key": 1522,
+    "negative_votes": 0,
+    "non_numeric_votes": 37,
+    "national_gap_pct": {
+      "2000": 0.01,
+      "2004": -0.1,
+      "2008": -0.21,
+      "2012": -0.14,
+      "2016": -0.22,
+      "2020": -0.06,
+      "2024": 4.32
+    }
+  },
+  "census": {
+    "acs5_2012_county.json": {
+      "rows": 3221,
+      "rows_in_scope": 3143,
+      "duplicate_fips": 0,
+      "states_outside_scope": [
+        "72"
+      ],
+      "annotation_codes": 0,
+      "connecticut_units": [
+        "09001",
+        "09003",
+        "09005",
+        "09007",
+        "09009",
+        "09011",
+        "09013",
+        "09015"
+      ],
+      "bachelor_rate_range": [
+        0.036585365853658534,
+        0.7278830016782546
+      ]
+    },
+    "acs5_2016_county.json": {
+      "rows": 3220,
+      "rows_in_scope": 3142,
+      "duplicate_fips": 0,
+      "states_outside_scope": [
+        "72"
+      ],
+      "annotation_codes": 0,
+      "connecticut_units": [
+        "09001",
+        "09003",
+        "09005",
+        "09007",
+        "09009",
+        "09011",
+        "09013",
+        "09015"
+      ],
+      "bachelor_rate_range": [
+        0.029850746268656716,
+        0.8021012006861064
+      ]
+    },
+    "acs5_2020_county.json": {
+      "rows": 3221,
+      "rows_in_scope": 3143,
+      "duplicate_fips": 0,
+      "states_outside_scope": [
+        "72"
+      ],
+      "annotation_codes": 1,
+      "connecticut_units": [
+        "09001",
+        "09003",
+        "09005",
+        "09007",
+        "09009",
+        "09011",
+        "09013",
+        "09015"
+      ],
+      "bachelor_rate_range": [
+        0.0,
+        0.7914028997345314
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-9ee6525f8582 Creating 
+ Container us-elections-lakehouse-spark-run-9ee6525f8582 Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 12:01:20 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 12:01:26 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/11/27 12:01:46 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+
+52 datasets documented; 24 Delta tables and 18 dw objects found
+written: /docs/data_catalog.md, /docs/lineage.md, /reports/governance/catalog_check.json
+T18 catalogue check: PASS
+[PASS] G1 .env ignored and not tracked by Git  ignored=True, tracked=False
+[PASS] G1 .env readable by its owner only  Windows NTFS user-profile ACL (POSIX chmod is a no-op on NTFS)
+[PASS] G2 no placeholder or empty secret in .env  12 secrets set
+[PASS] G3 no .env secret in versioned files  none found
+[PASS] G4 every published port bound to localhost  14 ports checked
+[PASS] G5 every image pinned to a version  25 services checked
+[PASS] G6 no privileged container except the opt-in cAdvisor  
+[PASS] G7 governance documents present  7 documents
+[PASS] G8 catalogue complete and valid  52 datasets, generated 2026-11-27 12:01 UTC
+
+Governance: ALL CHECKS PASSED  (reports\governance\governance_check.json)

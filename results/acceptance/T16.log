@@ -1,0 +1,41 @@
+2026-11-27 12:00:44.748 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+
+=== live.py
+  metric  States with data                   7 / 7
+  metric  Votes counted                      31,065,426
+  metric  Reporting rate                     not available
+  metric  National margin (D − R)            D +0.8
+  metric  Last event received                24 min ago
+  metric  Electoral votes of states led      D 79 · R 15
+  tables  1   waiting messages 0
+2026-11-27 12:00:49.242 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+
+=== swing.py
+  metric  States scored                      7
+  metric  Flip predicted                     7
+  metric  Other party leading now            5
+  metric  Model version                      v5
+  metric  Real flips in 2020                 5
+  metric  Caught                             5
+  metric  False alarms                       13
+  metric  Missed                             0
+  tables  2   waiting messages 0
+2026-11-27 12:00:49.661 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+
+=== history.py
+  tables  1   waiting messages 0
+2026-11-27 12:00:50.243 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+
+=== quality.py
+  metric  Events received                    2,304
+  metric  Accepted (new)                     2,212
+  metric  Quarantined                        16
+  metric  Duplicates                         76
+  metric  Micro-batches                      5
+  metric  Counties compared                  513
+  metric  Counties matching                  513
+  metric  Unexplained gaps                   0
+  metric  States matching                    7 / 7
+  tables  5   waiting messages 0
+
+T16 dashboard smoke test: PASSED

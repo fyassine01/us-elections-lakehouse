@@ -9,7 +9,7 @@ ENSA Berrechid — Université Hassan 1er · 2026/2027
 |---|---|
 | README | [`README.md`](../README.md): architecture, how to run, screenshots, URLs, limits |
 | docker-compose | [`docker-compose.yml`](../docker-compose.yml) (25 services, profiles) + [`.env.example`](../.env.example) (no real secret) |
-| Dataset | [`data/raw/`](../data/README.md): MEDSL 2000–2020 (CC0) and Census ACS 2012/2016/2020 (public domain), with their provenance manifest |
+| Dataset | [`data/`](../data/README.md): MEDSL 2000–2020 (CC0) and Census ACS 2012/2016/2020 (public domain) with their provenance manifest, plus a simulated election night (`data/sample/`) |
 | Data generation scripts | `scripts/download_medsl.py`, `scripts/fetch_census.py`, `scripts/generate_synthetic.py`, and the election-night simulator in `producer/` |
 | Dockerfiles | `spark/`, `airflow/`, `mlflow/`, `dashboard/`, `exporter/`, `producer/` |
 | Code | `spark/` (jobs, library, SQL, tests), `nifi/`, `airflow/`, `producer/`, `dashboard/`, `exporter/` |
@@ -29,6 +29,8 @@ results, governance and GDPR, limits.
 [`presentation/`](../presentation/README.md): slides of the 15-minute defence.
 
 ## 4. Evidence
+
+A snapshot of the official campaign (18/18) is versioned in [`results/`](../results/README.md); the commands below regenerate it.
 
 | What | How to reproduce |
 |---|---|

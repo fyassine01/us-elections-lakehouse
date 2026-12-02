@@ -1,0 +1,43 @@
+{
+  "run_id": "demo-20261127T112019",
+  "seed": 2020,
+  "election_year": 2020,
+  "source_file": "countypres_2000-2024.csv",
+  "states": [
+    "AZ",
+    "GA",
+    "MI",
+    "NC",
+    "NV",
+    "PA",
+    "WI"
+  ],
+  "counties": 513,
+  "skipped_source_rows": {},
+  "duration_minutes": 5.0,
+  "compression": 120.0,
+  "reliable_share": 0.7,
+  "events": {
+    "valid": 2210,
+    "late": 41,
+    "duplicate": 76,
+    "corrupted": 14,
+    "malformed": 9
+  },
+  "corruptions_by_kind": {
+    "fips_short": 3,
+    "unknown_state": 3,
+    "pct_out_of_range": 2,
+    "negative_votes": 2,
+    "over_expected": 1,
+    "missing_event_id": 3
+  },
+  "expected_in_main_topic": 2300,
+  "expected_in_dlq_topic": 9,
+  "expected_distinct_valid_event_ids": 2210,
+  "started_at_utc": "2026-11-27T11:30:57.099Z",
+  "dry_run": false,
+  "is_simulated": true,
+  "finished_at_utc": "2026-11-27T11:35:55.445Z",
+  "http_posts": 2309
+}

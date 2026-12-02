@@ -1,0 +1,57 @@
+{
+  "run_id": "gx-20261201T203804",
+  "author": "Yassine FARAH",
+  "gx_version": "0.18.21",
+  "live_run_id": "video-20261129T163117",
+  "data_docs": "reports/gx/gx/uncommitted/data_docs/local_site/index.html",
+  "all_outcomes_ok": true,
+  "suites": [
+    {
+      "suite": "silver_history_county",
+      "dataset": "silver.history_county",
+      "description": "Historical results per county and election (batch layer)",
+      "live_run_id": null,
+      "rows_validated": 18917,
+      "success": true,
+      "expected_success": true,
+      "outcome_ok": true,
+      "evaluated": 19,
+      "successful": 19,
+      "success_percent": 100.0,
+      "failed_expectations": [],
+      "meta": {
+        "synthetic": false,
+        "years": [
+          2000,
+          2004,
+          2008,
+          2012,
+          2016,
+          2020
+        ]
+      }
+    },
+    {
+      "suite": "silver_census_county",
+      "dataset": "silver.census_county",
+      "description": "Socio-economic indicators per county and ACS vintage",
+      "live_run_id": null,
+      "rows_validated": 9427,
+      "success": true,
+      "expected_success": true,
+      "outcome_ok": true,
+      "evaluated": 12,
+      "successful": 12,
+      "success_percent": 100.0,
+      "failed_expectations": [],
+      "meta": {
+        "synthetic": false,
+        "vintages": [
+          2012,
+          2016,
+          2020
+        ]
+      }
+    }
+  ]
+}

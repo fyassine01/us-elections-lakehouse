@@ -1,0 +1,35 @@
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-b902adf913dd Creating 
+ Container us-elections-lakehouse-spark-run-b902adf913dd Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 11:58:54 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 11:59:02 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/11/27 11:59:25 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[PASS] T12a ml_features: one row per state x election, features = PREVIOUS election  duplicates=0, prev_margin_pct equals the margin of Y-4: True
+[PASS] T12b no target-year column among the features  forbidden used: none
+[PASS] T12c model trained, every state scored with 0 <= p <= 1  test rows=51, bad probabilities=0
+[PASS] T13a MLflow server reachable  http://mlflow:5000
+[PASS] T13b run with params (features, periods, dataset version) and metrics  run=d671744690e7459badb477cb3b75decc test_auc=0.9130434782608695
+[PASS] T12d test year strictly after the training years  train=[2008, 2012, 2016] test=2020
+[PASS] T13c model artifact + reports stored (MinIO bucket mlflow)  artifacts=['model', 'reports'] reports=['reports/feature_importances.json', 'reports/features.json', 'reports/flip-20261126T201640.md', 'reports/metrics.json', 'reports/test_predictions.json']
+[PASS] T13d registered model with alias 'current'  state_flip_classifier v5
+[PASS] T12e live run scored (state x snapshot)  run=demo-20261127T112019 rows=84 bad=0
+
+9/9 checks passed

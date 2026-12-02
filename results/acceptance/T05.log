@@ -1,0 +1,12 @@
+POST valid: HTTP 200
+POST business-invalid (bad FIPS, wrong sum): HTTP 200
+POST malformed JSON: HTTP 200
+
+Waiting 5 s for NiFi to publish...
+== election_results (expect 001 and 002, key 04013 / 4013)
+nifi.received_ts:2026-11-27T11:47:41.156Z	04013	{"event_id":"test-20261127T114740-001","event_ts":"2026-11-10T12:00:00Z","election_year":2020,"update_seq":1,"state_po":"AZ","county_fips":"04013","county_name":"Maricopa","votes_dem":1000,"votes_rep":900,"votes_other":30,"total_votes_counted":1930,"expected_total_votes":10000,"expected_reliable":true,"pct_reporting":19.3,"source":"curl-test","is_simulated":true}
+nifi.received_ts:2026-11-27T11:47:41.512Z	4013	{"event_id":"test-20261127T114740-002","event_ts":"2026-11-10T12:00:05Z","election_year":2020,"update_seq":1,"state_po":"AZ","county_fips":"4013","county_name":"Maricopa","votes_dem":1000,"votes_rep":900,"votes_other":30,"total_votes_counted":9999,"expected_total_votes":null,"expected_reliable":false,"pct_reporting":null,"source":"curl-test","is_simulated":true}
+== election_results_dlq (expect 003 with a dlq.reason header)
+dlq.reason:parse_or_publish_failure,nifi.received_ts:2026-11-27T11:47:41.868Z,dlq.ts:2026-11-27T11:47:42.096Z	null	{"event_id":"test-20261127T114740-003", "votes_dem": 12,,}
+
+[PASS] T05 NiFi -> Kafka (main topic + dead-letter topic)

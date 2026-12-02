@@ -1,0 +1,48 @@
+ Container us-elections-lakehouse-postgres-1 Running 
+ Container us-elections-lakehouse-minio-1 Running 
+ Container us-elections-lakehouse-kafka-1 Running 
+ Container us-elections-lakehouse-kafka-1 Waiting 
+ Container us-elections-lakehouse-minio-1 Waiting 
+ Container us-elections-lakehouse-kafka-1 Healthy 
+ Container us-elections-lakehouse-minio-1 Healthy 
+ Container us-elections-lakehouse-kafka-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Starting 
+ Container us-elections-lakehouse-minio-init-1 Started 
+ Container us-elections-lakehouse-kafka-init-1 Started 
+ Container us-elections-lakehouse-minio-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Waiting 
+ Container us-elections-lakehouse-kafka-init-1 Waiting 
+ Container us-elections-lakehouse-postgres-1 Healthy 
+ Container us-elections-lakehouse-minio-init-1 Exited 
+ Container us-elections-lakehouse-kafka-init-1 Exited 
+ Container us-elections-lakehouse-spark-run-03509a70c001 Creating 
+ Container us-elections-lakehouse-spark-run-03509a70c001 Created 
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/11/27 11:56:17 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/27 11:56:23 WARN MetricsConfig: Cannot locate configuration: tried hadoop-metrics2-s3a-file-system.properties,hadoop-metrics2.properties
+26/11/27 11:56:47 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[PASS] T10a state_history: one row per state and election  years={2000: 51, 2004: 51, 2008: 51, 2012: 51, 2016: 51, 2020: 51} duplicates=0
+[PASS] T10b state totals = Silver counties + non-county units  years with a gap: 0
+[PASS] T10c margin, winner and totals are consistent  bad rows: 0
+[PASS] T10d cube: grand total and region rollup = sum of states  cube levels=12 (expected 12), years with a gap=0
+[PASS] T10e Spark SQL example query of the guide runs  306 rows (state x year)
+[PASS] T11a final snapshot = Silver current state (per state)  states with a gap: 0
+[PASS] T11b counts never decrease and never exceed the final count (no double counting)  decreases=0, above final=0
+[PASS] T11c pct_reporting only with a reliable expected total, within 0-100  bad=0, rows with a pct=0 of 84
+[PASS] T11d reconciliation computed, every gap explained (strict)  counties by reason {'exact': 513}
+[PASS] T11e state reconciliation + written explanation  7 states, report reports/reconciliation/demo-20261127T112019.md
++--------+------+-----------+----------+--------+----------------------------+------+
+|state_po|status|batch_total|live_total|abs_diff|batch_votes_outside_counties|reason|
++--------+------+-----------+----------+--------+----------------------------+------+
+|AZ      |MATCH |3385294    |3385294   |0       |0                           |exact |
+|GA      |MATCH |4998482    |4998482   |0       |0                           |exact |
+|MI      |MATCH |5539302    |5539302   |0       |0                           |exact |
+|NC      |MATCH |5524802    |5524802   |0       |0                           |exact |
+|NV      |MATCH |1404911    |1404911   |0       |0                           |exact |
+|PA      |MATCH |6915283    |6915283   |0       |0                           |exact |
+|WI      |MATCH |3297352    |3297352   |0       |0                           |exact |
++--------+------+-----------+----------+--------+----------------------------+------+
+
+
+10/10 checks passed

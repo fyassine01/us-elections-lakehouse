@@ -1,0 +1,34 @@
+{
+  "registered_model": {
+    "name": "state_flip_classifier",
+    "creation_timestamp": 1795688607136,
+    "last_updated_timestamp": 1795724659262,
+    "latest_versions": [
+      {
+        "name": "state_flip_classifier",
+        "version": "5",
+        "creation_timestamp": 1795724659262,
+        "last_updated_timestamp": 1795724659262,
+        "current_stage": "None",
+        "description": "",
+        "source": "mlflow-artifacts:/1/d671744690e7459badb477cb3b75decc/artifacts/model",
+        "run_id": "d671744690e7459badb477cb3b75decc",
+        "status": "READY",
+        "tags": [
+          {
+            "key": "test_year",
+            "value": "2020"
+          }
+        ],
+        "run_link": ""
+      }
+    ],
+    "aliases": [
+      {
+        "alias": "current",
+        "version": "5"
+      }
+    ]
+  }
+}
+OK

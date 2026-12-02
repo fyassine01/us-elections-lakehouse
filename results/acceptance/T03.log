@@ -1,0 +1,5 @@
+kafka: healthy
+Topic: election_results	TopicId: Dg8rZq7RQFSyqnuCfLr4Rg	PartitionCount: 3	ReplicationFactor: 1	Configs: cleanup.policy=delete,retention.ms=604800000
+	Topic: election_results	Partition: 0	Leader: 1	Replicas: 1	Isr: 1
+	Topic: election_results	Partition: 1	Leader: 1	Replicas: 1	Isr: 1
+	Topic: election_results	Partition: 2	Leader: 1	Replicas: 1	Isr: 1

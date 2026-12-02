@@ -1,0 +1,6 @@
+ Container us-elections-lakehouse-minio-init-run-6e57616cd226 Creating 
+ Container us-elections-lakehouse-minio-init-run-6e57616cd226 Created 
+[2026-11-25 10:06:31 UTC]     0B bronze/
+[2026-11-25 10:06:32 UTC]     0B gold/
+[2026-11-25 10:06:32 UTC]     0B mlflow/
+[2026-11-25 10:06:31 UTC]     0B silver/
